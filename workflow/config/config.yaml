@@ -40,8 +40,10 @@ existing:
 amrplusplus:
   version: v2                    # ORIGINAL: MEGARes v2 IDs (max MEG_7868) and SamDedup matrix imply AMR++ v2
   repo: https://github.com/meglab-metagenomics/amrplusplus_v2.git
-  commit: 057952618f             # ORIGINAL: Kenya-AMR.out (Stephanie, run started 2023-11-07), Nextflow 22.10.5, DSL1.
-                                 # (Sophia's 2024 Zymo run used c56fbe8955, a different revision.)
+  commit: f8e6f94                # Last commit of the repo (2022-11-14), so the code available for the Nov 2023 run.
+                                 # Kenya-AMR.out shows "revision: 057952618f", but for a local script Nextflow prints a hash
+                                 # of the script file, not a git commit; it matches no commit of main_AmrPlusPlus_v2.nf, so
+                                 # Stephanie's copy may have been edited locally. Only data/amr, adapters and bin/ are used.
   trimmomatic:                   # ORIGINAL: AMR++ v2 defaults; non-host min read length 36 matches MINLEN
     adapters: nextera.fa         # AMR++ v2 default adapter file; TO CONFIRM library kit
     illuminaclip: "2:30:10:3:TRUE"
@@ -49,7 +51,13 @@ amrplusplus:
     trailing: 3
     slidingwindow: "4:15"
     minlen: 36
-  host_genome: TO_CONFIRM/holstein.fa   # ORIGINAL file name holstein.fa (Kenya-AMR.out BuildHostIndex); assembly/build TO CONFIRM
+  host:                          # Original run used a file named holstein.fa (Kenya-AMR.out); it could not be found on
+                                 # Roar (Dec 2026) and its assembly is undocumented. AMR++ v2's own default host is human
+                                 # chr21, so holstein.fa was a custom choice. SUBSTITUTE: ARS-UCD1.2 (RefSeq GCF_002263795.1),
+                                 # the standard cattle reference in 2023. Downloaded and MD5-checked by the pipeline.
+    name: GCF_002263795.1_ARS-UCD1.2
+    url: https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/002/263/795/GCF_002263795.1_ARS-UCD1.2/GCF_002263795.1_ARS-UCD1.2_genomic.fna.gz
+    md5: a3edf29fb9098c24538bcc6361a760e8   # from NCBI md5checksums.txt, checked 2026-12-11
   megares_fasta: megares_modified_database_v2.00.fasta  # ORIGINAL version, shipped in AMR++ v2 repo data/amr
   megares_annotation: megares_modified_annotations_v2.00.csv
   gene_fraction_threshold: 0     # ORIGINAL (amr-submit.sh, 2023-11-07: --threshold 0), not the AMR++ v2 default of 80.

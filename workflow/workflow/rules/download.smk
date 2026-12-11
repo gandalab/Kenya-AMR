@@ -4,7 +4,7 @@
 
 RS_DL = "workflow/scripts"
 
-localrules: sra_runinfo
+localrules: sra_runinfo, get_amrplusplus_v2, download_host_genome   # need internet; run on the login node
 
 
 rule sra_runinfo:

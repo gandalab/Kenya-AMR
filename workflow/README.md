@@ -49,7 +49,7 @@ snakemake --use-conda --cores 4 -n      # dry run: lists the jobs
 snakemake --use-conda --cores 4
 ```
 
-On Roar Collab, from SRA (after setting `amrplusplus.host_genome`):
+On Roar Collab, from SRA (the host genome, AMR++ v2 files and SRA run table are downloaded on the login node):
 
 ```bash
 snakemake --profile profiles/roar --config start_from=sra -n
@@ -92,6 +92,6 @@ docs/validation.md        how pipeline outputs compare with the original outputs
 
 Confirmed on 2026-12-07 from Stephanie's archived scripts and logs (see `docs/tool_versions.md`): AMR++ revision 057952618f, gene-fraction threshold 0, Kraken2 database and options, Bracken `-l S -t 0`, SLURM account `open`. Still open:
 
-- Which assembly `holstein.fa` (the host index) is
+- Which assembly the original `holstein.fa` was. It is not on Roar; the rerun downloads ARS-UCD1.2 (GCF_002263795.1) instead
 - Kraken2 and Bracken version numbers
 - `zymo-amr.rds`, the expected Zymo resistome used by `neg_zymo`. It predates the Zymo run on Roar (Sep 2024). `decontam.zymo_expected_matrix` builds a stand-in from that run, labelled not original.

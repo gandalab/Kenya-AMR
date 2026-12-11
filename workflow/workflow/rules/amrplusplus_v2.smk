@@ -1,6 +1,7 @@
 # Read QC, host removal and resistome counting.
 # Each shell block reproduces the command in AMR++ v2 main_AmrPlusPlus_v2.nf, so the
-# original behaviour (Trimmomatic, BWA-MEM, ResistomeAnalyzer at 80% gene fraction) is kept.
+# original behaviour (Trimmomatic, BWA-MEM, samtools, ResistomeAnalyzer) is kept. The Kenya run used
+# --threshold 0 (amr-submit.sh), set in config amrplusplus.gene_fraction_threshold. Nextflow is not used.
 
 AMR = config["amrplusplus"]
 AMRPP = f"{R}/resources/amrplusplus_v2"
@@ -70,9 +71,31 @@ rule trimmomatic_stats:
         "python3 {input.script} -i {input.logs} -o {output}"
 
 
+HOST = AMR["host"]
+
+
+rule download_host_genome:
+    """Download the pinned cattle reference and verify its MD5 (original holstein.fa could not be recovered)."""
+    output:
+        f"{R}/resources/host/{HOST['name']}.fna.gz",
+    params:
+        url=HOST["url"],
+        md5=HOST["md5"],
+    resources:
+        runtime=120,
+    log:
+        f"{R}/logs/download_host_genome.log",
+    shell:
+        """
+        (curl -fL --retry 4 -o {output}.part {params.url}
+         echo "{params.md5}  {output}.part" | md5sum -c -
+         mv {output}.part {output}) > {log} 2>&1
+        """
+
+
 rule bwa_index_host:
     input:
-        AMR["host_genome"],
+        rules.download_host_genome.output,
     output:
         multiext(f"{R}/resources/host/host.fa.gz", ".amb", ".ann", ".bwt", ".pac", ".sa"),
     params:

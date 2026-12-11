@@ -1,0 +1,9 @@
+# Roar Collab overlay for the clone of gandalab/Kenya-AMR at /storage/group/evk5387/default/kenya-amr-2026,
+# where this folder lives in workflow/. Use with:  --configfile config/roar.yaml  (values here override config.yaml)
+start_from: sra
+results_dir: /scratch/evk5387/kenya-amr-2026/results     # all outputs on scratch (purged after 30 days unused)
+
+existing:
+  amr_matrix: ../amr++outputs/bovine-host/AMR_analytic_matrix.csv   # only used when start_from: amr_matrix
+  bracken_biom: ../taxonomy/bracken.biom
+  metadata_xlsx: ../data/kenya-metadata.xlsx                        # tracked in the repo
