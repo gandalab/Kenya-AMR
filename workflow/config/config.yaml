@@ -82,7 +82,7 @@ amrplusplus_v4:
   use_snp_confirmed_matrix: false  # false = AMR_analytic_matrix.csv, then the same SNP-gene removal as arm 1 (like for like).
                                    # true = AMR++ v4 SNP-confirmed counts.
   slurm_account: open
-  slurm_partition: open
+  slurm_partition: basic          # Roar Collab partition; open is the account
 
 # ---------------------------------------------------------------------------
 # Taxonomy (Kraken2 + Bracken on AMR++ non-host reads)

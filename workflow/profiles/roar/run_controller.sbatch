@@ -3,7 +3,7 @@
 # Submit from the workflow/ folder of the clone:  sbatch profiles/roar/run_controller.sbatch
 #SBATCH --job-name=kenya-smk
 #SBATCH --account=open
-#SBATCH --partition=open
+#SBATCH --partition=basic
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1

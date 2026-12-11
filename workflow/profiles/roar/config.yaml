@@ -12,7 +12,7 @@ printshellcmds: true
 # No default cpus_per_task: the SLURM plugin then requests each rule's threads as CPUs.
 default-resources:
   slurm_account: "'open'"                   # inner quotes: profile resource strings are evaluated as Python, and bare open is the builtin function. ORIGINAL (amr-submit.sh #SBATCH -A open); change to a paid allocation if needed
-  slurm_partition: "'open'"                 # free open queue; jobs can be pre-empted, hence retries below
+  slurm_partition: "'basic'"                # Roar Collab: 'open' is the account, basic is the partition. Open-queue jobs can be pre-empted, hence retries
   mem_mb: 8000
   runtime: 120
 set-resources:
