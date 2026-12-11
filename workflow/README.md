@@ -27,6 +27,17 @@ Three start points, set by `start_from` in `config/config.yaml`:
 
 `config/samples.tsv` lists the 26 libraries submitted to SRA: 24 farms (one composite manure sample each), K9 (negative extraction control) and K10 (ZymoBIOMICS positive control). K11, K12, K23 and K30 were sequenced but never submitted or analysed and are left out. Farm metadata are read from `7.Data-Analysis/Kenya-AMR/data/kenya-metadata.xlsx`.
 
+## Two resistome arms
+
+When reads are processed (`start_from: fastq` or `sra`), the resistome is built twice from the same trimmed, host-removed reads:
+
+| Arm | Tools | Role | Outputs |
+|---|---|---|---|
+| `amrpp_v2` | AMR++ v2 steps re-run as Snakemake rules (commit f8e6f94), MEGARes v2.00, threshold 0 | Replication of the original analysis | `results/03_resistome/`, `results/10_resistome/amrpp_v2/` |
+| `amrpp_v4` | AMR++ v4 run as published (Nextflow, tag `v4_manuscript_release`, commit cc211e5), MEGARes v4.00 | Comparison with the 2026 release (Doster et al., NAR 2026, doi:10.1093/nar/gkag1262) | `results/03_resistome_v4/`, `results/10_resistome/amrpp_v4/` |
+
+`results/12_arm_comparison/` compares them: per-sample counts, composition at type, class and mechanism level, Shannon and Aitchison agreement, and every statistical test side by side with a flag where the conclusion changes at P = 0.05. Set `amrplusplus_v4.enabled: false` to run arm 1 only. With `start_from: amr_matrix` only arm 1 exists.
+
 ## Decontamination variants
 
 The headline composition result depends on decontamination, so the pipeline builds every variant side by side and writes `results/10_resistome/decontam_comparison.tsv`.
@@ -52,7 +63,7 @@ snakemake --use-conda --cores 4
 On Roar Collab, from SRA (the host genome, AMR++ v2 files and SRA run table are downloaded on the login node):
 
 ```bash
-snakemake --profile profiles/roar --config start_from=sra -n
+snakemake --profile profiles/roar --configfile config/roar.yaml -n
 snakemake --profile profiles/roar --config start_from=sra
 ```
 
@@ -65,11 +76,11 @@ The first job, `sra_runinfo`, runs on the login node because compute nodes may l
 | `01_qc/`, `02_host/` | Trimming and host-removal statistics (read-level runs only) |
 | `03_resistome/all/AMR_analytic_matrix.csv` | AMR++ v2 style count matrix |
 | `04_taxonomy/` | Kraken2 reports, Bracken reports, `bracken.biom` |
-| `10_resistome/raw_ps.rds`, `countmatrix_cleaned.tsv`, `geneinfo.tsv` | Resistome before decontamination |
-| `10_resistome/<variant>/decontam_ps.rds`, `removed_genes.tsv` | Each decontam variant and what it removed |
-| `10_resistome/<variant>/stats/stats_summary.tsv` | Every test, labelled `original`, `check` or `sensitivity`, with Bonferroni (n = 6, as in the draft) and BH P values |
-| `10_resistome/<variant>/stats/composition_percentages.tsv` | Percentages quoted in the text (resistance type, multi-compound classes, metal classes) |
-| `10_resistome/<variant>/figures/` | Fig 1 heatmap (+ z-scores), Fig 2 alpha/beta, Fig 3 resistance type, Fig 4 multi-compound classes, composition by factor |
+| `10_resistome/<arm>/raw_ps.rds`, `countmatrix_cleaned.tsv`, `geneinfo.tsv` | Resistome before decontamination |
+| `10_resistome/<arm>/<variant>/decontam_ps.rds`, `removed_genes.tsv` | Each decontam variant and what it removed |
+| `10_resistome/<arm>/<variant>/stats/stats_summary.tsv` | Every test, labelled `original`, `check` or `sensitivity`, with Bonferroni (n = 6, as in the draft) and BH P values |
+| `10_resistome/<arm>/<variant>/stats/composition_percentages.tsv` | Percentages quoted in the text (resistance type, multi-compound classes, metal classes) |
+| `10_resistome/<arm>/<variant>/figures/` | Fig 1 heatmap (+ z-scores), Fig 2 alpha/beta, Fig 3 resistance type, Fig 4 multi-compound classes, composition by factor |
 | `20_taxonomy/` | Microbiome phyloseq, statistics and figures |
 | `99_report/session_info.txt` | R and package versions that ran |
 | `logs/` | One log per job |

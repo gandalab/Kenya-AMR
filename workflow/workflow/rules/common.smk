@@ -10,6 +10,7 @@ SAMPLES = SAMPLES_DF["sample"].tolist()
 wildcard_constraints:
     sample="K[0-9]+",
     variant="none|neg_only|neg_zymo",
+    arm="amrpp_v2|amrpp_v4",
 
 
 def snum(sample):
@@ -32,7 +33,19 @@ def raw_reads(wildcards):
     }
 
 
-def amr_matrix():
+def arms():
+    """Resistome arms: amrpp_v2 = original replication; amrpp_v4 = AMR++ v4 / MEGARes v4 on the same non-host reads."""
+    a = ["amrpp_v2"]
+    if START != "amr_matrix" and config.get("amrplusplus_v4", {}).get("enabled", False):
+        a.append("amrpp_v4")
+    return a
+
+
+def amr_matrix(arm="amrpp_v2"):
+    if arm == "amrpp_v4":
+        v4 = config["amrplusplus_v4"]
+        name = "SNPconfirmed_AMR_analytic_matrix.csv" if v4["use_snp_confirmed_matrix"] else "AMR_analytic_matrix.csv"
+        return f"{R}/03_resistome_v4/{name}"
     if START == "amr_matrix":
         return config["existing"]["amr_matrix"]
     kind = "dedup" if config["amrplusplus"]["use_deduplicated_matrix"] else "all"
@@ -45,10 +58,15 @@ def bracken_biom():
     return f"{R}/04_taxonomy/bracken.biom"
 
 
+_NOTED = []
+
+
 def decontam_variants():
     v = list(config["decontam"]["variants"])
     if "neg_zymo" in v and not zymo_expected():
-        print("NOTE: neg_zymo skipped because neither decontam.zymo_expected_rds nor zymo_expected_matrix is set.")
+        if not _NOTED:
+            print("NOTE: neg_zymo skipped because neither decontam.zymo_expected_rds nor zymo_expected_matrix is set.")
+            _NOTED.append(1)
         v.remove("neg_zymo")
     return v
 
@@ -65,14 +83,17 @@ def zymo_expected():
 
 def all_targets():
     t = []
-    for v in decontam_variants():
-        t += [
-            f"{R}/10_resistome/{v}/decontam_ps.rds",
-            f"{R}/10_resistome/{v}/stats/stats_summary.tsv",
-            f"{R}/10_resistome/{v}/figures/fig1_heatmap_class_zscore.pdf",
-        ]
+    for a in arms():
+        for v in decontam_variants():
+            t += [
+                f"{R}/10_resistome/{a}/{v}/decontam_ps.rds",
+                f"{R}/10_resistome/{a}/{v}/stats/stats_summary.tsv",
+                f"{R}/10_resistome/{a}/{v}/figures/fig1_heatmap_class_zscore.pdf",
+            ]
+        t.append(f"{R}/10_resistome/{a}/decontam_comparison.tsv")
+    if "amrpp_v4" in arms():
+        t.append(f"{R}/12_arm_comparison/arm_comparison_summary.tsv")
     t += [
-        f"{R}/10_resistome/decontam_comparison.tsv",
         f"{R}/20_taxonomy/stats/stats_summary.tsv",
         f"{R}/20_taxonomy/figures/microbiome_alpha_beta.pdf",
         f"{R}/99_report/session_info.txt",

@@ -65,6 +65,26 @@ amrplusplus:
   use_deduplicated_matrix: false # ORIGINAL: scripts read AMR_analytic_matrix.csv, not SamDedup_
 
 # ---------------------------------------------------------------------------
+# Arm 2 (comparison, NOT the original analysis): AMR++ v4 + MEGARes v4.00 on the same non-host reads.
+# Decided 2026-12-11 (Erika): replicate with the original versions first, then compare with the 2026 release.
+# Reference: Doster E, Young P, Pinnell L, Boucher C, Belk K, Noyes N, Morley P. MEGARes 4.0 and AMR++ 4.0.
+#   Nucleic Acids Res. 2026. doi:10.1093/nar/gkag1262
+# ---------------------------------------------------------------------------
+amrplusplus_v4:
+  enabled: true                  # only runs when start_from is fastq or sra
+  repo: https://github.com/Microbial-Ecology-Group/AMRplusplus.git
+  tag: v4_manuscript_release     # commit cc211e5 (2026-10-19), the release accompanying the NAR paper.
+                                 # (v.4.0.0 = fded607, 2026-09-15; master is 2 commits ahead of the pin.)
+  snp_repo: https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git
+  snp_commit: 8401ce3fff2860b257a9bcef23ac155e1e3e5222   # HEAD on 2026-12-11; AMR++ v4 otherwise clones latest at run time
+  # MEGARes v4.00 (data/amr/megares_database_v4.00.fasta, 11,506 sequences) ships with the pinned AMR++ commit.
+  # AMR++ v4 defaults kept: count_mode fragment, group_aware Y, min_gene_fraction 0, min_query_coverage 0.
+  use_snp_confirmed_matrix: false  # false = AMR_analytic_matrix.csv, then the same SNP-gene removal as arm 1 (like for like).
+                                   # true = AMR++ v4 SNP-confirmed counts.
+  slurm_account: open
+  slurm_partition: open
+
+# ---------------------------------------------------------------------------
 # Taxonomy (Kraken2 + Bracken on AMR++ non-host reads)
 # ---------------------------------------------------------------------------
 kraken2:

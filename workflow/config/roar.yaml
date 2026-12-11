@@ -7,3 +7,8 @@ existing:
   amr_matrix: ../amr++outputs/bovine-host/AMR_analytic_matrix.csv   # only used when start_from: amr_matrix
   bracken_biom: ../taxonomy/bracken.biom
   metadata_xlsx: ../data/kenya-metadata.xlsx                        # tracked in the repo
+
+decontam:
+  # Stand-in for Stephanie's missing zymo-amr.rds so the neg_zymo variant runs as a sensitivity analysis (NOT ORIGINAL):
+  # Sophia's AMR++ v2 run of ZymoBIOMICS standards Z1, Z2 (Sep 2024, human host, threshold 0).
+  zymo_expected_matrix: /storage/group/evk5387/default/zymoamr/1.0-amrplusplus/AMR_analytic_matrix.csv

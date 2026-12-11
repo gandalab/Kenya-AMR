@@ -19,6 +19,16 @@ The analysis can be replicated exactly with its original versions, and the pipel
 | Bovine host genome | `holstein.fa` (Kenya-AMR.out, BuildHostIndex), a custom file (AMR++ v2's default host is human chr21). Not found on Roar in Dec 2026; assembly unknown. Rerun substitutes ARS-UCD1.2 (GCF_002263795.1), downloaded by the pipeline with an MD5 check. | ARS-UCD2.0 (GCF_002263795.3, 2023) is the current RefSeq reference (NCBI Datasets) | ARS-UCD1.2 to 2.0 is a refined assembly. | Rerun uses ARS-UCD1.2; methods should name it and note the original file is unrecoverable. Low impact on resistome (host reads rarely hit MEGARes), small effect on non-host read counts. | No. |
 | SRA download | Not part of the original. | sra-tools 3.4.1 | n/a | Used only when PRJNA1069049 is public. | No. |
 
+## Arm 2: AMR++ v4 and MEGARes v4.00 (added 2026-12-11)
+
+| Item | Pinned | Source checked 2026-12-11 |
+|---|---|---|
+| AMR++ | Tag `v4_manuscript_release`, commit cc211e5 (2026-10-19), the release accompanying the paper. Earlier `v.4.0.0` = fded607 (2026-09-15); master is 2 commits ahead. | GitHub releases, Microbial-Ecology-Group/AMRplusplus |
+| MEGARes | v4.00, `megares_database_v4.00.fasta` with 11,506 sequences, shipped in the pinned AMR++ commit | Counted in the repo |
+| SNP tool | Microbial-Ecology-Group/AmrPlusPlus_SNP at 8401ce3. AMR++ v4 clones it at run time; the pipeline pins it with a one-line, logged patch | git ls-remote |
+| Paper | Doster E, Young P, Pinnell L, Boucher C, Belk K, Noyes N, Morley P. MEGARes 4.0 and AMR++ 4.0: expanded, flexible resources for comprehensive resistome characterization in high-throughput analysis of metagenomic data. Nucleic Acids Res. 2026. doi:10.1093/nar/gkag1262 | Crossref |
+| Settings | AMR++ v4 defaults: fragment counting, group-aware, primary alignments, min gene fraction 0, min query coverage 0. Arm 2 uses the plain matrix and the same SNP-gene removal and decontam as arm 1, so the comparison isolates database and counting changes. | params.config |
+
 ## Taxonomy
 
 | Tool / database | Used (evidence) | Current | What changed | Suggestion | Re-interpretation |

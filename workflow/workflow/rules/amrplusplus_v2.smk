@@ -14,6 +14,9 @@ rule get_amrplusplus_v2:
         annot=f"{AMRPP}/data/amr/{AMR['megares_annotation']}",
         adapters=f"{AMRPP}/data/adapters/{AMR['trimmomatic']['adapters']}",
         resistome=f"{AMRPP}/bin/resistome",
+        trim_stats=f"{AMRPP}/bin/trimmomatic_stats.py",
+        idxstats=f"{AMRPP}/bin/samtools_idxstats.py",
+        long_to_wide=f"{AMRPP}/bin/amr_long_to_wide.py",
     params:
         repo=AMR["repo"],
         commit=AMR["commit"],
@@ -62,7 +65,7 @@ rule trimmomatic:
 rule trimmomatic_stats:
     input:
         logs=expand(f"{R}/01_qc/{{sample}}.trimmomatic.stats.log", sample=SAMPLES),
-        script=f"{AMRPP}/bin/trimmomatic_stats.py",
+        script=rules.get_amrplusplus_v2.output.trim_stats,
     output:
         f"{R}/01_qc/trimmomatic_stats.tsv",
     conda:
@@ -149,7 +152,7 @@ rule remove_host:
 rule host_removal_stats:
     input:
         stats=expand(f"{R}/02_host/{{sample}}.samtools.idxstats", sample=SAMPLES),
-        script=f"{AMRPP}/bin/samtools_idxstats.py",
+        script=rules.get_amrplusplus_v2.output.idxstats,
     output:
         f"{R}/02_host/host_removal_stats.tsv",
     conda:
@@ -231,7 +234,7 @@ rule resistome:
 rule amr_long_to_wide:
     input:
         genes=lambda w: expand(f"{R}/03_resistome/{w.kind}/counts/{{sample}}.gene.tsv", sample=SAMPLES),
-        script=f"{AMRPP}/bin/amr_long_to_wide.py",
+        script=rules.get_amrplusplus_v2.output.long_to_wide,
     output:
         f"{R}/03_resistome/{{kind}}/AMR_analytic_matrix.csv",
     wildcard_constraints:

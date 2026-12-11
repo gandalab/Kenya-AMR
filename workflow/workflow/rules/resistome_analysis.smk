@@ -7,16 +7,16 @@ RS = "workflow/scripts"
 rule amr_phyloseq:
     """data-wrangling.R + generate-phyloseq.R: collapse MEGARes headers to gene groups and build phyloseq."""
     input:
-        matrix=amr_matrix(),
+        matrix=lambda w: amr_matrix(w.arm),
         meta=config["existing"]["metadata_xlsx"],
     output:
-        counts=f"{R}/10_resistome/countmatrix_cleaned.tsv",
-        genes=f"{R}/10_resistome/geneinfo.tsv",
-        ps=f"{R}/10_resistome/raw_ps.rds",
+        counts=f"{R}/10_resistome/{{arm}}/countmatrix_cleaned.tsv",
+        genes=f"{R}/10_resistome/{{arm}}/geneinfo.tsv",
+        ps=f"{R}/10_resistome/{{arm}}/raw_ps.rds",
     params:
         samples=",".join(SAMPLES),
     log:
-        f"{R}/logs/amr_phyloseq.log",
+        f"{R}/logs/amr_phyloseq/{{arm}}.log",
     conda:
         "../envs/r.yaml"
     shell:
@@ -45,8 +45,8 @@ rule decontam:
         ps=rules.amr_phyloseq.output.ps,
         zymo=lambda w: [zymo_expected()] if w.variant == "neg_zymo" and zymo_expected() else [],
     output:
-        ps=f"{R}/10_resistome/{{variant}}/decontam_ps.rds",
-        removed=f"{R}/10_resistome/{{variant}}/removed_genes.tsv",
+        ps=f"{R}/10_resistome/{{arm}}/{{variant}}/decontam_ps.rds",
+        removed=f"{R}/10_resistome/{{arm}}/{{variant}}/removed_genes.tsv",
     params:
         neg=",".join(config["controls"]["negative"]),
         pos=",".join(config["controls"]["positive"]),
@@ -54,7 +54,7 @@ rule decontam:
         snp="TRUE" if config["decontam"]["remove_snp_confirmation_genes"] else "FALSE",
         zymo=zymo_expected() or "NA",
     log:
-        f"{R}/logs/decontam/{{variant}}.log",
+        f"{R}/logs/decontam/{{arm}}_{{variant}}.log",
     conda:
         "../envs/r.yaml"
     shell:
@@ -67,13 +67,13 @@ rule decontam:
 rule decontam_comparison:
     input:
         raw=rules.amr_phyloseq.output.ps,
-        variants=expand(f"{R}/10_resistome/{{variant}}/decontam_ps.rds", variant=decontam_variants()),
+        variants=lambda w: expand(f"{R}/10_resistome/{w.arm}/{{variant}}/decontam_ps.rds", variant=decontam_variants()),
     output:
-        f"{R}/10_resistome/decontam_comparison.tsv",
+        f"{R}/10_resistome/{{arm}}/decontam_comparison.tsv",
     params:
         names=",".join(decontam_variants()),
     log:
-        f"{R}/logs/decontam_comparison.log",
+        f"{R}/logs/decontam_comparison/{{arm}}.log",
     conda:
         "../envs/r.yaml"
     shell:
@@ -82,16 +82,16 @@ rule decontam_comparison:
 
 rule resistome_stats:
     input:
-        ps=f"{R}/10_resistome/{{variant}}/decontam_ps.rds",
+        ps=f"{R}/10_resistome/{{arm}}/{{variant}}/decontam_ps.rds",
     output:
-        summary=f"{R}/10_resistome/{{variant}}/stats/stats_summary.tsv",
-        alpha=f"{R}/10_resistome/{{variant}}/stats/alpha_per_sample.tsv",
-        composition=f"{R}/10_resistome/{{variant}}/stats/composition_percentages.tsv",
+        summary=f"{R}/10_resistome/{{arm}}/{{variant}}/stats/stats_summary.tsv",
+        alpha=f"{R}/10_resistome/{{arm}}/{{variant}}/stats/alpha_per_sample.tsv",
+        composition=f"{R}/10_resistome/{{arm}}/{{variant}}/stats/composition_percentages.tsv",
     params:
-        outdir=lambda w: f"{R}/10_resistome/{w.variant}/stats",
+        outdir=lambda w: f"{R}/10_resistome/{w.arm}/{w.variant}/stats",
         cfg="config/config.yaml",
     log:
-        f"{R}/logs/resistome_stats/{{variant}}.log",
+        f"{R}/logs/resistome_stats/{{arm}}_{{variant}}.log",
     conda:
         "../envs/r.yaml"
     shell:
@@ -100,20 +100,20 @@ rule resistome_stats:
 
 rule resistome_figures:
     input:
-        ps=f"{R}/10_resistome/{{variant}}/decontam_ps.rds",
+        ps=f"{R}/10_resistome/{{arm}}/{{variant}}/decontam_ps.rds",
         meta=config["existing"]["metadata_xlsx"],
     output:
-        heat=f"{R}/10_resistome/{{variant}}/figures/fig1_heatmap_class_zscore.pdf",
-        zs=f"{R}/10_resistome/{{variant}}/figures/fig1_zscores.tsv",
-        fig2=f"{R}/10_resistome/{{variant}}/figures/fig2_alpha_beta.pdf",
-        fig3=f"{R}/10_resistome/{{variant}}/figures/fig3_resistance_type.pdf",
-        fig4=f"{R}/10_resistome/{{variant}}/figures/fig4_multicompound_classes.pdf",
-        bars=f"{R}/10_resistome/{{variant}}/figures/relabund_by_factor.pdf",
+        heat=f"{R}/10_resistome/{{arm}}/{{variant}}/figures/fig1_heatmap_class_zscore.pdf",
+        zs=f"{R}/10_resistome/{{arm}}/{{variant}}/figures/fig1_zscores.tsv",
+        fig2=f"{R}/10_resistome/{{arm}}/{{variant}}/figures/fig2_alpha_beta.pdf",
+        fig3=f"{R}/10_resistome/{{arm}}/{{variant}}/figures/fig3_resistance_type.pdf",
+        fig4=f"{R}/10_resistome/{{arm}}/{{variant}}/figures/fig4_multicompound_classes.pdf",
+        bars=f"{R}/10_resistome/{{arm}}/{{variant}}/figures/relabund_by_factor.pdf",
     params:
-        outdir=lambda w: f"{R}/10_resistome/{w.variant}/figures",
+        outdir=lambda w: f"{R}/10_resistome/{w.arm}/{w.variant}/figures",
         cfg="config/config.yaml",
     log:
-        f"{R}/logs/resistome_figures/{{variant}}.log",
+        f"{R}/logs/resistome_figures/{{arm}}_{{variant}}.log",
     conda:
         "../envs/r.yaml"
     shell:
