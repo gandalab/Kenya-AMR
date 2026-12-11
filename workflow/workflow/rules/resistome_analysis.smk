@@ -9,6 +9,7 @@ rule amr_phyloseq:
     input:
         matrix=lambda w: amr_matrix(w.arm),
         meta=config["existing"]["metadata_xlsx"],
+        microviz=MICROVIZ,
     output:
         counts=f"{R}/10_resistome/{{arm}}/countmatrix_cleaned.tsv",
         genes=f"{R}/10_resistome/{{arm}}/geneinfo.tsv",
@@ -30,6 +31,7 @@ rule zymo_expected_from_matrix:
     """NOT ORIGINAL: build the expected Zymo gene-group list from an AMR++ matrix of sequenced Zymo standards."""
     input:
         matrix=config["decontam"].get("zymo_expected_matrix") or [],
+        microviz=MICROVIZ,
     output:
         f"{R}/10_resistome/zymo_expected_from_matrix.rds",
     log:
@@ -44,6 +46,7 @@ rule decontam:
     input:
         ps=rules.amr_phyloseq.output.ps,
         zymo=lambda w: [zymo_expected()] if w.variant == "neg_zymo" and zymo_expected() else [],
+        microviz=MICROVIZ,
     output:
         ps=f"{R}/10_resistome/{{arm}}/{{variant}}/decontam_ps.rds",
         removed=f"{R}/10_resistome/{{arm}}/{{variant}}/removed_genes.tsv",
@@ -68,6 +71,7 @@ rule decontam_comparison:
     input:
         raw=rules.amr_phyloseq.output.ps,
         variants=lambda w: expand(f"{R}/10_resistome/{w.arm}/{{variant}}/decontam_ps.rds", variant=decontam_variants()),
+        microviz=MICROVIZ,
     output:
         f"{R}/10_resistome/{{arm}}/decontam_comparison.tsv",
     params:
@@ -83,6 +87,7 @@ rule decontam_comparison:
 rule resistome_stats:
     input:
         ps=f"{R}/10_resistome/{{arm}}/{{variant}}/decontam_ps.rds",
+        microviz=MICROVIZ,
     output:
         summary=f"{R}/10_resistome/{{arm}}/{{variant}}/stats/stats_summary.tsv",
         alpha=f"{R}/10_resistome/{{arm}}/{{variant}}/stats/alpha_per_sample.tsv",
@@ -102,6 +107,7 @@ rule resistome_figures:
     input:
         ps=f"{R}/10_resistome/{{arm}}/{{variant}}/decontam_ps.rds",
         meta=config["existing"]["metadata_xlsx"],
+        microviz=MICROVIZ,
     output:
         heat=f"{R}/10_resistome/{{arm}}/{{variant}}/figures/fig1_heatmap_class_zscore.pdf",
         zs=f"{R}/10_resistome/{{arm}}/{{variant}}/figures/fig1_zscores.tsv",

@@ -1,6 +1,7 @@
 # R environment matching the versions cited in the draft methods:
-# phyloseq 1.42.0, decontam 1.18.0, vegan 2.6-4 (Bioconductor 3.16, R 4.2). microViz 0.10.7 is
-# installed by r.post-deploy.sh because it is distributed through GitHub / r-universe, not conda.
+# phyloseq 1.42.0, decontam 1.18.0, vegan 2.6-4 (Bioconductor 3.16, R 4.2). microViz 0.10.7 is not on conda;
+# rule install_microviz installs it from GitHub (commit 746e901 = tag 0.10.7) and checks it loads.
+# The packages after r-remotes are microViz 0.10.7 Imports that are not otherwise present.
 channels: [conda-forge, bioconda]
 dependencies:
   - r-base=4.2
@@ -17,3 +18,12 @@ dependencies:
   - r-ggpubr
   - r-yaml
   - r-remotes
+  - r-ggiraph
+  - r-shiny
+  - bioconductor-complexheatmap
+  - r-circlize
+  - r-seriation
+  - r-colorspace
+  - r-scales
+  - r-broom
+  - r-cowplot

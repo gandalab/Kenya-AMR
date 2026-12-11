@@ -91,6 +91,7 @@ rule compare_arms:
         ps2=f"{R}/10_resistome/amrpp_v4/{config['decontam']['primary']}/decontam_ps.rds",
         st1=f"{R}/10_resistome/amrpp_v2/{config['decontam']['primary']}/stats/stats_summary.tsv",
         st2=f"{R}/10_resistome/amrpp_v4/{config['decontam']['primary']}/stats/stats_summary.tsv",
+        microviz=MICROVIZ,
     output:
         summary=f"{R}/12_arm_comparison/arm_comparison_summary.tsv",
     params:

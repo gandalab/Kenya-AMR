@@ -6,6 +6,7 @@ rule taxonomy_phyloseq:
     input:
         biom=bracken_biom(),
         meta=config["existing"]["metadata_xlsx"],
+        microviz=MICROVIZ,
     output:
         raw=f"{R}/20_taxonomy/raw_ps.rds",
         ps=f"{R}/20_taxonomy/decontam_ps_counts.rds",
@@ -32,6 +33,7 @@ rule taxonomy_phyloseq:
 rule taxonomy_stats:
     input:
         ps=rules.taxonomy_phyloseq.output.ps,
+        microviz=MICROVIZ,
     output:
         summary=f"{R}/20_taxonomy/stats/stats_summary.tsv",
         alpha=f"{R}/20_taxonomy/stats/alpha_per_sample.tsv",
@@ -50,6 +52,7 @@ rule taxonomy_stats:
 rule taxonomy_figures:
     input:
         ps=rules.taxonomy_phyloseq.output.ps,
+        microviz=MICROVIZ,
     output:
         f"{R}/20_taxonomy/figures/microbiome_alpha_beta.pdf",
         f"{R}/20_taxonomy/figures/microbiome_phylum_barplot.pdf",

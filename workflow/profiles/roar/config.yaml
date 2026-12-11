@@ -6,6 +6,7 @@ use-conda: true
 conda-prefix: /storage/group/evk5387/default/kenya-amr-2026/conda-envs   # persistent, shared by reruns
 latency-wait: 60
 rerun-incomplete: true
+keep-going: true          # one failed job does not stop independent samples
 retries: 2
 printshellcmds: true
 # No default cpus_per_task: the SLURM plugin then requests each rule's threads as CPUs.
