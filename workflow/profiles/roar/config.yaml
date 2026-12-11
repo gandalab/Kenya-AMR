@@ -1,0 +1,18 @@
+# Snakemake profile for Penn State Roar Collab (SLURM). Requires snakemake-executor-plugin-slurm.
+# Usage from snakemake_replication/: snakemake --profile profiles/roar
+executor: slurm
+jobs: 50
+use-conda: true
+conda-prefix: ~/work/snakemake_conda_envs
+latency-wait: 60
+rerun-incomplete: true
+printshellcmds: true
+default-resources:
+  slurm_account: "open"                     # ORIGINAL (amr-submit.sh #SBATCH -A open); change to a paid allocation if needed
+  slurm_partition: "basic"                 # TO CONFIRM partition name
+  mem_mb: 8000
+  runtime: 120
+  cpus_per_task: 1
+set-resources:
+  kraken2:
+    mem_mb: 96000      # standard Kraken2 DBs need the whole hash in memory; size to the DB used

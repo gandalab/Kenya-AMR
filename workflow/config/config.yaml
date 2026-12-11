@@ -1,0 +1,117 @@
+# Kenya dairy resistome: replication pipeline configuration
+# Every value marked ORIGINAL is what the 2023-2024 analysis used, recovered from code or outputs.
+# Every value marked TO CONFIRM could not be recovered from the project folder.
+
+# ---------------------------------------------------------------------------
+# Where to start
+#   sra        : download reads from SRA (needs sra_run filled in config/samples.tsv;
+#                PRJNA1069049 was not public on 2026-12-07)
+#   fastq      : read raw FASTQs already on disk (Roar Collab), see raw_fastq below
+#   amr_matrix : skip all read processing; start from the existing AMR++ count matrix and
+#                Bracken BIOM in the project folder (runs on a laptop in minutes)
+# ---------------------------------------------------------------------------
+start_from: amr_matrix   # on Roar set to sra (or run: snakemake --profile profiles/roar --config start_from=sra)
+
+sra:
+  bioproject: PRJNA1069049       # public 2026-12-08. 26 runs, SRR27764790 to SRR27764815 (K1-K10, K13-K22, K24-K29),
+                                 # now filled in config/samples.tsv. Snapshot: config/sra_runinfo_PRJNA1069049_2026-12-08.csv.
+                                 # SRA holds the raw reads: spots equal rawstats.txt num_seqs for every library listed there.
+                                 # The download rule checks read count and that quality scores are not constant (SRA Lite).
+
+samples: config/samples.tsv
+results_dir: results
+
+# Sequencing runs were named K<n>_S<n>_R1_001.fastq.gz on the PSU Hershey NovaSeq run.
+raw_fastq:
+  dir: /storage/group/evk5387/default/07_23_Shotgun/rawreads/psu   # ORIGINAL location (amr-submit.sh, rawstats.txt);
+                                 # no longer present on Roar (Dec 2026). Reads survive in the Seagate tar and, once public, SRA.
+  r1_pattern: "{sample}_S{snum}_R1_001.fastq.gz"
+  r2_pattern: "{sample}_S{snum}_R2_001.fastq.gz"
+
+# Existing project files used when start_from: amr_matrix (paths relative to snakemake_replication/)
+existing:
+  amr_matrix: ../7.Data-Analysis/Kenya-AMR/amr++outputs/bovine-host/AMR_analytic_matrix.csv
+  bracken_biom: ../7.Data-Analysis/Kenya-AMR/taxonomy/bracken.biom
+  metadata_xlsx: ../7.Data-Analysis/Kenya-AMR/data/kenya-metadata.xlsx
+
+# ---------------------------------------------------------------------------
+# Read QC, host removal and resistome: replicates AMR++ v2 (meglab-metagenomics/amrplusplus_v2)
+# ---------------------------------------------------------------------------
+amrplusplus:
+  version: v2                    # ORIGINAL: MEGARes v2 IDs (max MEG_7868) and SamDedup matrix imply AMR++ v2
+  repo: https://github.com/meglab-metagenomics/amrplusplus_v2.git
+  commit: 057952618f             # ORIGINAL: Kenya-AMR.out (Stephanie, run started 2023-11-07), Nextflow 22.10.5, DSL1.
+                                 # (Sophia's 2024 Zymo run used c56fbe8955, a different revision.)
+  trimmomatic:                   # ORIGINAL: AMR++ v2 defaults; non-host min read length 36 matches MINLEN
+    adapters: nextera.fa         # AMR++ v2 default adapter file; TO CONFIRM library kit
+    illuminaclip: "2:30:10:3:TRUE"
+    leading: 3
+    trailing: 3
+    slidingwindow: "4:15"
+    minlen: 36
+  host_genome: TO_CONFIRM/holstein.fa   # ORIGINAL file name holstein.fa (Kenya-AMR.out BuildHostIndex); assembly/build TO CONFIRM
+  megares_fasta: megares_modified_database_v2.00.fasta  # ORIGINAL version, shipped in AMR++ v2 repo data/amr
+  megares_annotation: megares_modified_annotations_v2.00.csv
+  gene_fraction_threshold: 0     # ORIGINAL (amr-submit.sh, 2023-11-07: --threshold 0), not the AMR++ v2 default of 80.
+                                 # Fits the matrix: 7,585 of 7,868 MEGARes v2 accessions detected. Review-critical.
+  use_deduplicated_matrix: false # ORIGINAL: scripts read AMR_analytic_matrix.csv, not SamDedup_
+
+# ---------------------------------------------------------------------------
+# Taxonomy (Kraken2 + Bracken on AMR++ non-host reads)
+# ---------------------------------------------------------------------------
+kraken2:
+  db: /storage/group/evk5387/default/sophia_kenney/kraken_bracken/kraken2/krakendbstandard
+                                 # ORIGINAL (runkrak.sh, 2023-11-15): Sophia's custom Standard build, 2023-07-16 (libraries archaea, bacteria, human,
+                                 # plasmid, viral; no fungi, protozoa or UniVec). Newer k2_standard_16_GB_20261022 in
+                                 # databases/kraken2_standard was not used originally.
+  confidence: 0.0                # ORIGINAL (runkrak.sh sets none, so default 0)
+  minimum_hit_groups: 3          # ORIGINAL (runkrak.sh; also --paired --report-minimizer-data)
+  report_minimizer_data: true    # ORIGINAL: k2report files carry minimizer columns
+bracken:
+  read_length: 151               # ORIGINAL (submit-bracken.sh: database151mers.kmer_distrib)
+  level: S                       # ORIGINAL (submit-bracken.sh -l S)
+  threshold: 0                   # ORIGINAL (submit-bracken.sh -t 0), not the Bracken default of 10. Review-critical:
+                                 # keeps species with any read: bracken.biom has 5,881 to 10,074 species per farm library,
+                                 # and 6,739 in K10, a mock community of 10 organisms.
+
+# ---------------------------------------------------------------------------
+# Downstream analysis (R)
+# ---------------------------------------------------------------------------
+controls:
+  negative: [K9]
+  positive: [K10]
+
+# Decontamination variants built side by side. primary drives the main figures.
+decontam:
+  variants: [none, neg_only, neg_zymo]
+  primary: neg_only              # Claude recommendation 2026-12-07, awaiting Erika's decision
+  method: prevalence             # ORIGINAL
+  threshold: 0.5                 # ORIGINAL
+  remove_snp_confirmation_genes: true   # ORIGINAL (both Stephanie and Sophia)
+  zymo_expected_rds: null        # ORIGINAL file zymo-amr.rds (Stephanie's OneDrive, Shared-Projects/1.Tutorials/ZymoAMR),
+                                 # referenced in decontam.R since Jul 2023. Set path when found.
+  zymo_expected_matrix: null     # NOT ORIGINAL fallback: an AMR++ matrix of sequenced Zymo standards, e.g. Sophia's
+                                 # /storage/group/evk5387/default/zymoamr/1.0-amrplusplus/AMR_analytic_matrix.csv
+                                 # (Z1, Z2; Sep 2024; human host index; --threshold 0). It postdates zymo-amr.rds, so it
+                                 # cannot be its source. If set and the rds is null, the pipeline builds the expected
+                                 # gene list from it and neg_zymo runs as an approximation.
+                                 # neg_zymo is skipped while both are null.
+
+taxonomy_filter:
+  kingdom: Bacteria              # ORIGINAL
+  min_mean_rel_abundance: 1.0e-5 # ORIGINAL
+
+stats:
+  seed_alpha: 812                # ORIGINAL set.seed in gender/education/herdsize scripts
+  seed_permanova: 81299          # ORIGINAL dist_permanova seed
+  n_perms: 9999                  # ORIGINAL
+  bonferroni_n: 6                # ORIGINAL: manuscript multiplies P by 6 (3 alpha + 3 beta tests)
+  factors:
+    gender: OperatorGender
+    education: HighestLevelEducation
+    herd_size: HerdSize
+  education_order: ["Primary Level", "Secondary Level", "Tertiary education", "Diploma or University degree"]
+  # NEW sensitivity analyses that do not exist in the original work (set false for strict replication)
+  sensitivity:
+    rarefied_alpha: true         # Shannon after rarefying to the smallest library, 100 iterations
+    depth_adjusted_alpha: true   # Shannon ~ factor + log10(sequencing depth)

@@ -1,0 +1,9 @@
+# Tools called by AMR++ v2 (meglab-metagenomics/amrplusplus_v2), pinned to versions of that era.
+# ResistomeAnalyzer ("resistome") is the Linux binary shipped in the AMR++ v2 repo bin/ folder.
+channels: [conda-forge, bioconda]
+dependencies:
+  - python=3.7
+  - trimmomatic=0.39
+  - bwa=0.7.17
+  - samtools=1.9
+  - bedtools=2.29.2

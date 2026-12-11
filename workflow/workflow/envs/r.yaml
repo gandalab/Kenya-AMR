@@ -1,0 +1,19 @@
+# R environment matching the versions cited in the draft methods:
+# phyloseq 1.42.0, decontam 1.18.0, vegan 2.6-4 (Bioconductor 3.16, R 4.2). microViz 0.10.7 is
+# installed by r.post-deploy.sh because it is distributed through GitHub / r-universe, not conda.
+channels: [conda-forge, bioconda]
+dependencies:
+  - r-base=4.2
+  - bioconductor-phyloseq=1.42.0
+  - bioconductor-decontam=1.18.0
+  - bioconductor-microbiome=1.20.0
+  - bioconductor-biomformat
+  - r-vegan=2.6_4
+  - r-tidyverse
+  - r-readxl
+  - r-pheatmap
+  - r-viridis
+  - r-patchwork
+  - r-ggpubr
+  - r-yaml
+  - r-remotes

@@ -1,0 +1,82 @@
+import pandas as pd
+
+R = config["results_dir"]
+START = config["start_from"]
+assert START in ("sra", "fastq", "amr_matrix"), "start_from must be sra, fastq or amr_matrix"
+
+SAMPLES_DF = pd.read_csv(config["samples"], sep="\t", dtype=str).fillna("")
+SAMPLES = SAMPLES_DF["sample"].tolist()
+
+wildcard_constraints:
+    sample="K[0-9]+",
+    variant="none|neg_only|neg_zymo",
+
+
+def snum(sample):
+    """Illumina S number equals the K number on this run (K10 -> S10)."""
+    return sample.lstrip("K")
+
+
+def raw_reads(wildcards):
+    """Raw paired reads: downloaded from SRA or read from disk."""
+    if START == "sra":
+        return {
+            "r1": f"{R}/00_raw/{wildcards.sample}_R1.fastq.gz",
+            "r2": f"{R}/00_raw/{wildcards.sample}_R2.fastq.gz",
+        }
+    d = config["raw_fastq"]
+    fmt = dict(sample=wildcards.sample, snum=snum(wildcards.sample))
+    return {
+        "r1": f"{d['dir']}/" + d["r1_pattern"].format(**fmt),
+        "r2": f"{d['dir']}/" + d["r2_pattern"].format(**fmt),
+    }
+
+
+def amr_matrix():
+    if START == "amr_matrix":
+        return config["existing"]["amr_matrix"]
+    kind = "dedup" if config["amrplusplus"]["use_deduplicated_matrix"] else "all"
+    return f"{R}/03_resistome/{kind}/AMR_analytic_matrix.csv"
+
+
+def bracken_biom():
+    if START == "amr_matrix":
+        return config["existing"]["bracken_biom"]
+    return f"{R}/04_taxonomy/bracken.biom"
+
+
+def decontam_variants():
+    v = list(config["decontam"]["variants"])
+    if "neg_zymo" in v and not zymo_expected():
+        print("NOTE: neg_zymo skipped because neither decontam.zymo_expected_rds nor zymo_expected_matrix is set.")
+        v.remove("neg_zymo")
+    return v
+
+
+def zymo_expected():
+    """Expected Zymo gene list: the original rds if set, else one built from a Zymo AMR++ matrix, else None."""
+    d = config["decontam"]
+    if d.get("zymo_expected_rds"):
+        return d["zymo_expected_rds"]
+    if d.get("zymo_expected_matrix"):
+        return f"{R}/10_resistome/zymo_expected_from_matrix.rds"
+    return None
+
+
+def all_targets():
+    t = []
+    for v in decontam_variants():
+        t += [
+            f"{R}/10_resistome/{v}/decontam_ps.rds",
+            f"{R}/10_resistome/{v}/stats/stats_summary.tsv",
+            f"{R}/10_resistome/{v}/figures/fig1_heatmap_class_zscore.pdf",
+        ]
+    t += [
+        f"{R}/10_resistome/decontam_comparison.tsv",
+        f"{R}/20_taxonomy/stats/stats_summary.tsv",
+        f"{R}/20_taxonomy/figures/microbiome_alpha_beta.pdf",
+        f"{R}/99_report/session_info.txt",
+    ]
+    if START != "amr_matrix":
+        t += [f"{R}/01_qc/trimmomatic_stats.tsv", f"{R}/02_host/host_removal_stats.tsv"]
+    return t

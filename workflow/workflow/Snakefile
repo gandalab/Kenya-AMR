@@ -1,0 +1,24 @@
+# Kenya dairy resistome: replication pipeline
+# Entry point. Run from snakemake_replication/:
+#   snakemake --use-conda --cores 4                     (laptop, start_from: amr_matrix)
+#   snakemake --use-conda --profile profiles/roar       (Roar Collab, start_from: fastq or sra)
+
+from snakemake.utils import min_version
+
+min_version("8.0")
+
+configfile: "config/config.yaml"
+
+
+include: "rules/common.smk"
+include: "rules/download.smk"
+include: "rules/amrplusplus_v2.smk"
+include: "rules/taxonomy.smk"
+include: "rules/resistome_analysis.smk"
+include: "rules/taxonomy_analysis.smk"
+include: "rules/report.smk"
+
+
+rule all:
+    input:
+        all_targets(),
