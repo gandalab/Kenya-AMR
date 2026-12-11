@@ -9,8 +9,8 @@ rerun-incomplete: true
 retries: 2
 printshellcmds: true
 default-resources:
-  slurm_account: "open"                     # ORIGINAL (amr-submit.sh #SBATCH -A open); change to a paid allocation if needed
-  slurm_partition: "open"                  # free open queue; jobs can be pre-empted, hence retries below
+  slurm_account: "'open'"                   # inner quotes: profile resource strings are evaluated as Python, and bare open is the builtin function. ORIGINAL (amr-submit.sh #SBATCH -A open); change to a paid allocation if needed
+  slurm_partition: "'open'"                 # free open queue; jobs can be pre-empted, hence retries below
   mem_mb: 8000
   runtime: 120
   cpus_per_task: 1
