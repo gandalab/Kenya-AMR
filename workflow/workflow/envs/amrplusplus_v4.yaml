@@ -10,4 +10,5 @@ dependencies:
   - pandas
   - numpy
   - pysam
+  - biopython=1.85          # SNP_Verification.py imports Bio.SeqIO (also in upstream envs/AMR++_env.yaml)
   - git

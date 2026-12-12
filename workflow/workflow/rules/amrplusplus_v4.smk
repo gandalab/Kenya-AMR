@@ -78,6 +78,7 @@ rule amrplusplus_v4_resistome:
         ALL=$(find $OUT -name 'AMR_*analytic_matrix.csv' ! -name '*dedup*' | head -n1)
         SNP=$(find $OUT -name 'SNPconfirmed_AMR_*analytic_matrix.csv' ! -name '*dedup*' | head -n1)
         echo "matrix: $ALL"; echo "SNP-confirmed matrix: $SNP"
+        if [ -z "$SNP" ]; then echo "No SNP-confirmed matrix: AMR++ ignores runsnp failures; see .command.err in {params.work}" >&2; exit 1; fi
         cp "$ALL" {output.all}; cp "$SNP" {output.snp}
         """
 
