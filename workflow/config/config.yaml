@@ -103,6 +103,16 @@ bracken:
                                  # and 6,739 in K10, a mock community of 10 organisms.
 
 # ---------------------------------------------------------------------------
+# Functional profiling (NEW, not in the original analysis; descriptive tables for later covariate work)
+# MetaPhlAn 4.1.1 + HUMAnN 3.9 on the host-removed reads -> UniRef90 -> KEGG KO, KEGG pathway and module
+# sums, MetaCyc pathways. Only runs when enabled and start_from is sra or fastq.
+# ---------------------------------------------------------------------------
+function:
+  enabled: false                 # set true on Roar (config/roar.yaml)
+  db_dir: resources/function_dbs # about 60 GB: ChocoPhlAn full, UniRef90 DIAMOND, utility mapping, MetaPhlAn index
+  metaphlan_index: mpa_vJun23_CHOCOPhlAnSGB_202403
+
+# ---------------------------------------------------------------------------
 # Downstream analysis (R)
 # ---------------------------------------------------------------------------
 controls:

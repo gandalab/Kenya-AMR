@@ -1,0 +1,8 @@
+# Functional profiling (NEW, not in the original analysis).
+# HUMAnN 3.9 is the latest stable release (HUMAnN 4.0 is still alpha in Dec 2026).
+# MetaPhlAn 4.1.1 with database mpa_vJun23_CHOCOPhlAnSGB_202403 is the pairing HUMAnN 3.9 supports.
+channels: [conda-forge, bioconda]
+dependencies:
+  - python=3.10
+  - humann=3.9
+  - metaphlan=4.1.1

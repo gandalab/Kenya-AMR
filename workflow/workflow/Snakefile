@@ -17,6 +17,7 @@ include: "rules/taxonomy.smk"
 include: "rules/amrplusplus_v4.smk"
 include: "rules/resistome_analysis.smk"
 include: "rules/taxonomy_analysis.smk"
+include: "rules/function.smk"
 include: "rules/report.smk"
 
 

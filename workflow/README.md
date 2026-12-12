@@ -85,6 +85,22 @@ The first job, `sra_runinfo`, runs on the login node because compute nodes may l
 | `99_report/session_info.txt` | R and package versions that ran |
 | `logs/` | One log per job |
 
+## Functional profiling (new, optional)
+
+Not part of the original analysis. With `function.enabled: true` (set in `config/roar.yaml`), the pipeline runs
+MetaPhlAn 4.1.1 and HUMAnN 3.9 (latest stable; HUMAnN 4 is still alpha) on the same host-removed reads, then:
+
+- regroups UniRef90 gene families to KEGG Orthology (HUMAnN utility mapping) and renames them;
+- sums KO copies per million into KEGG reference pathways (`mapNNNNN`) and modules, using KEGG REST link
+  tables downloaded and dated at run time (a KO in several pathways counts in each);
+- keeps MetaCyc pathway abundance from HUMAnN;
+- reports per-sample unmapped and ungrouped shares, since manure-pile communities are poorly covered by
+  ChocoPhlAn and UniRef90.
+
+Outputs go to `results/30_function/tables/`. `function_long_with_metadata.tsv` joins every KEGG pathway, module and
+MetaCyc value to the farm metadata, ready for covariate comparisons. No tests are run. The databases (about 60 GB)
+download once to `function.db_dir`.
+
 ## Layout
 
 ```

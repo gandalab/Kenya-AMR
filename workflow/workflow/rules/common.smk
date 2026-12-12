@@ -99,6 +99,8 @@ def all_targets():
         f"{R}/20_taxonomy/figures/microbiome_alpha_beta.pdf",
         f"{R}/99_report/session_info.txt",
     ]
+    if START != "amr_matrix" and config.get("function", {}).get("enabled", False):
+        t += [f"{R}/30_function/tables/function_long_with_metadata.tsv"]
     if START != "amr_matrix":
         t += [f"{R}/01_qc/trimmomatic_stats.tsv", f"{R}/02_host/host_removal_stats.tsv"]
     return t
