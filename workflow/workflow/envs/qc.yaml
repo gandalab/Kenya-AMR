@@ -1,0 +1,5 @@
+# Read QC reports (NEW: neither the original run nor the first rerun made FastQC or MultiQC reports).
+channels: [conda-forge, bioconda]
+dependencies:
+  - fastqc=0.12.1
+  - multiqc=1.29

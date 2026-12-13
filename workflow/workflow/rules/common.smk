@@ -102,5 +102,6 @@ def all_targets():
     if START != "amr_matrix" and config.get("function", {}).get("enabled", False):
         t += [f"{R}/30_function/tables/function_long_with_metadata.tsv"]
     if START != "amr_matrix":
-        t += [f"{R}/01_qc/trimmomatic_stats.tsv", f"{R}/02_host/host_removal_stats.tsv"]
+        t += [f"{R}/01_qc/trimmomatic_stats.tsv", f"{R}/02_host/host_removal_stats.tsv",
+              f"{R}/05_readqc/multiqc_report.html"]
     return t
