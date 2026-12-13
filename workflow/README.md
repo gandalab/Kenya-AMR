@@ -85,6 +85,16 @@ The first job, `sra_runinfo`, runs on the login node because compute nodes may l
 | `99_report/session_info.txt` | R and package versions that ran |
 | `logs/` | One log per job |
 
+## Read QC checkpoint (manual approval)
+
+The pipeline makes FastQC reports for raw and trimmed reads and one MultiQC report (with the Trimmomatic logs) in
+`results/05_readqc/`, then stops before host removal. Nothing downstream runs until `config/qc_signoff.yaml` says
+`approved: true` with the `trimming_fingerprint` of the current trimming settings (shown in
+`results/05_readqc/trimming_fingerprint.txt` and in the stop message). If the report shows trimming is not good
+enough, tighten `amrplusplus.trimmomatic` in `config/config.yaml` and rerun: Snakemake retrims, rebuilds the report and
+stops again, because the old sign-off no longer matches. Set `readqc.gate: false` only to skip the checkpoint on
+purpose.
+
 ## Functional profiling (new, optional)
 
 Not part of the original analysis. With `function.enabled: true` (set in `config/roar.yaml`), the pipeline runs

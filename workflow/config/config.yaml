@@ -84,6 +84,12 @@ amrplusplus_v4:
   slurm_account: open
   slurm_partition: basic          # Roar Collab partition; open is the account
 
+# Read QC checkpoint (NEW; Erika's standing rule): FastQC raw + trimmed and MultiQC, then the pipeline stops
+# before host removal until config/qc_signoff.yaml approves the current trimming settings (see rules/qc.smk).
+readqc:
+  gate: true
+  signoff: config/qc_signoff.yaml
+
 # ---------------------------------------------------------------------------
 # Taxonomy (Kraken2 + Bracken on AMR++ non-host reads)
 # ---------------------------------------------------------------------------

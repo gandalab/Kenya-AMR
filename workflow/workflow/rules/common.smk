@@ -2,6 +2,8 @@ import pandas as pd
 
 R = config["results_dir"]
 MICROVIZ = f"{R}/resources/microviz_0.10.7.ok"   # made by rule install_microviz (report.smk)
+QC_GATE = f"{R}/05_readqc/qc_approved.ok"         # made by rule qc_gate (qc.smk) after Erika signs off the read QC
+QC_GATE_ON = config.get("readqc", {}).get("gate", True)
 START = config["start_from"]
 assert START in ("sra", "fastq", "amr_matrix"), "start_from must be sra, fastq or amr_matrix"
 

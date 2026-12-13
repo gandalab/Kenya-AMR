@@ -120,6 +120,7 @@ rule remove_host:
         p1=f"{R}/01_qc/{{sample}}.1P.fastq.gz",
         p2=f"{R}/01_qc/{{sample}}.2P.fastq.gz",
         idx=rules.bwa_index_host.output,
+        qc=ancient(QC_GATE) if QC_GATE_ON else [],   # manual read-QC checkpoint (qc.smk); ancient: approving never reruns this
     output:
         r1=f"{R}/02_host/{{sample}}.non.host.R1.fastq.gz",
         r2=f"{R}/02_host/{{sample}}.non.host.R2.fastq.gz",
