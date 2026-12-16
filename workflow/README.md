@@ -34,7 +34,15 @@ When reads are processed (`start_from: fastq` or `sra`), the resistome is built 
 | Arm | Tools | Role | Outputs |
 |---|---|---|---|
 | `amrpp_v2` | AMR++ v2 steps re-run as Snakemake rules (commit f8e6f94), MEGARes v2.00, threshold 0 | Replication of the original analysis | `results/03_resistome/`, `results/10_resistome/amrpp_v2/` |
-| `amrpp_v4` | AMR++ v4 run as published (Nextflow, tag `v4_manuscript_release`, commit cc211e5), MEGARes v4.00 | Comparison with the 2026 release (Doster et al., NAR 2026, doi:10.1093/nar/gkag1262) | `results/03_resistome_v4/`, `results/10_resistome/amrpp_v4/` |
+| `amrpp_v4` | AMR++ v4 run as published (Nextflow, tag `v4_manuscript_release`, commit cc211e5), MEGARes v4.00, `--snp Y`, `--min_gene_fraction 0.8` | FINAL ANALYSIS (Erika, 2026-12-16), see below | `results/03_resistome_v4_gf0.8/`, `results/10_resistome/amrpp_v4/` |
+
+### Final analysis (decided 2026-12-16)
+
+- Resistome: AMR++ v4 (tag `v4_manuscript_release`, commit cc211e5) with MEGARes v4.00, run with Nextflow `--pipeline resistome --snp Y --min_gene_fraction 0.8` on the trimmed, host-removed reads. Other alignment filters stay at the v4 defaults: count mode fragment, group-aware Y, `min_query_coverage` 0, `min_identity` 0, `min_mapq` 0. SNP verification uses AmrPlusPlus_SNP commit 8401ce3.
+- Gene fraction: an alignment counts toward a gene only when reads cover at least 80% of that gene's length (`alignment_analyzer.py --min-gene-fraction 0.8`). The SNP-confirmed matrix is built from the same filtered counts.
+- Counts: the SNP-confirmed matrix (`SNPconfirmed_AMR_0.8gf_0qc_analytic_matrix.csv`). Genes that require SNP confirmation are kept only for reads carrying a confirmed resistance SNP, and are not deleted afterwards.
+- Controls: K9 (negative) and K10 (ZymoBIOMICS) are reported first (`00.Claude-Work-Records/final_analysis_v4_2026-12-16/controls_report.md`). decontam (prevalence 0.5, K9 only) is applied only if the controls warrant it; no Zymo-based gene deletion.
+- Arm 1 (v2, threshold 0) stays as the replication of the original analysis.
 
 `results/12_arm_comparison/` compares them: per-sample counts, composition at type, class and mechanism level, Shannon and Aitchison agreement, and every statistical test side by side with a flag where the conclusion changes at P = 0.05. Set `amrplusplus_v4.enabled: false` to run arm 1 only. With `start_from: amr_matrix` only arm 1 exists.
 

@@ -4,6 +4,8 @@
 
 V4 = config.get("amrplusplus_v4", {})
 AMRPP4 = f"{R}/resources/amrplusplus_v4"
+GF4 = V4.get("min_gene_fraction", 0)
+V4OUT = f"{R}/03_resistome_v4" if float(GF4) == 0 else f"{R}/03_resistome_v4_gf{GF4}"
 
 
 rule get_amrplusplus_v4:
@@ -43,12 +45,13 @@ rule amrplusplus_v4_resistome:
         r2=expand(f"{R}/02_host/{{sample}}.non.host.R2.fastq.gz", sample=SAMPLES),
         main=rules.get_amrplusplus_v4.output.main,
     output:
-        all=f"{R}/03_resistome_v4/AMR_analytic_matrix.csv",
-        snp=f"{R}/03_resistome_v4/SNPconfirmed_AMR_analytic_matrix.csv",
+        all=f"{V4OUT}/AMR_analytic_matrix.csv",
+        snp=f"{V4OUT}/SNPconfirmed_AMR_analytic_matrix.csv",
     params:
         reads=f"{R}/03_resistome_v4/reads",
-        out=f"{R}/03_resistome_v4/nf_out",
-        work=f"{R}/03_resistome_v4/nf_work",
+        out=f"{V4OUT}/nf_out",
+        work=f"{R}/03_resistome_v4/nf_work",   # shared, so -resume reuses the alignments from an earlier run
+        gf=GF4,
         dir=AMRPP4,
         account=V4.get("slurm_account", "open"),
         partition=V4.get("slurm_partition", "open"),
@@ -74,9 +77,9 @@ rule amrplusplus_v4_resistome:
         OUT=$(realpath -m {params.out}); WORK=$(realpath -m {params.work}); READS=$(realpath {params.reads})
         CFG=$(realpath {params.out}.slurm.config)
         (cd {params.dir} && nextflow run main_AMR++.nf -profile local_slurm -c $CFG -work-dir $WORK -resume \
-           --pipeline resistome --reads "$READS/*_R{{1,2}}.fastq.gz" --output $OUT --snp Y) > {log} 2>&1
-        ALL=$(find $OUT -name 'AMR_*analytic_matrix.csv' ! -name '*dedup*' | head -n1)
-        SNP=$(find $OUT -name 'SNPconfirmed_AMR_*analytic_matrix.csv' ! -name '*dedup*' | head -n1)
+           --pipeline resistome --reads "$READS/*_R{{1,2}}.fastq.gz" --output $OUT --snp Y --min_gene_fraction {params.gf}) > {log} 2>&1
+        ALL=$(find $OUT -name 'AMR_*{params.gf}gf_*analytic_matrix.csv' ! -name '*dedup*' | head -n1)
+        SNP=$(find $OUT -name 'SNPconfirmed_AMR_*{params.gf}gf_*analytic_matrix.csv' ! -name '*dedup*' | head -n1)
         echo "matrix: $ALL"; echo "SNP-confirmed matrix: $SNP"
         if [ -z "$SNP" ]; then echo "No SNP-confirmed matrix: AMR++ ignores runsnp failures; see .command.err in {params.work}" >&2; exit 1; fi
         cp "$ALL" {output.all}; cp "$SNP" {output.snp}

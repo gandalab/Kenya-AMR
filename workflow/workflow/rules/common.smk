@@ -48,7 +48,9 @@ def amr_matrix(arm="amrpp_v2"):
     if arm == "amrpp_v4":
         v4 = config["amrplusplus_v4"]
         name = "SNPconfirmed_AMR_analytic_matrix.csv" if v4["use_snp_confirmed_matrix"] else "AMR_analytic_matrix.csv"
-        return f"{R}/03_resistome_v4/{name}"
+        gf = v4.get("min_gene_fraction", 0)
+        d = f"{R}/03_resistome_v4" if float(gf) == 0 else f"{R}/03_resistome_v4_gf{gf}"
+        return f"{d}/{name}"
     if START == "amr_matrix":
         return config["existing"]["amr_matrix"]
     kind = "dedup" if config["amrplusplus"]["use_deduplicated_matrix"] else "all"

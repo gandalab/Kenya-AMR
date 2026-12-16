@@ -78,7 +78,9 @@ amrplusplus_v4:
   snp_repo: https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git
   snp_commit: 8401ce3fff2860b257a9bcef23ac155e1e3e5222   # HEAD on 2026-12-11; AMR++ v4 otherwise clones latest at run time
   # MEGARes v4.00 (data/amr/megares_database_v4.00.fasta, 11,506 sequences) ships with the pinned AMR++ commit.
-  # AMR++ v4 defaults kept: count_mode fragment, group_aware Y, min_gene_fraction 0, min_query_coverage 0.
+  # AMR++ v4 defaults kept: count_mode fragment, group_aware Y, min_query_coverage 0, min_identity 0, min_mapq 0.
+  min_gene_fraction: 0.8         # FINAL ANALYSIS (Erika, 2026-12-16): a gene counts only if reads cover >= 80% of its length
+                                 # (AMR++ v4 default is 0; the 2026-12-12 Roar run used 0). Passed as --min_gene_fraction.
   use_snp_confirmed_matrix: true   # FINAL ANALYSIS (Erika, 2026-12-16): AMR++ v4 SNP-confirmed counts; SNP genes are NOT
                                    # deleted afterwards, because v4 already keeps only reads with a confirmed resistance SNP.
                                    # false = AMR_analytic_matrix.csv, then the same SNP-gene removal as arm 1 (like for like).
