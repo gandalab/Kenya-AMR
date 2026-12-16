@@ -54,7 +54,9 @@ rule decontam:
         neg=",".join(config["controls"]["negative"]),
         pos=",".join(config["controls"]["positive"]),
         th=config["decontam"]["threshold"],
-        snp="TRUE" if config["decontam"]["remove_snp_confirmation_genes"] else "FALSE",
+        # v4 SNP-confirmed counts are kept as confirmed (final analysis, 2026-12-16); otherwise drop SNP-confirmation genes
+        snp=lambda w: "FALSE" if (w.arm == "amrpp_v4" and config["amrplusplus_v4"]["use_snp_confirmed_matrix"])
+                      else ("TRUE" if config["decontam"]["remove_snp_confirmation_genes"] else "FALSE"),
         zymo=zymo_expected() or "NA",
     log:
         f"{R}/logs/decontam/{{arm}}_{{variant}}.log",

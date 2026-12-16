@@ -79,8 +79,9 @@ amrplusplus_v4:
   snp_commit: 8401ce3fff2860b257a9bcef23ac155e1e3e5222   # HEAD on 2026-12-11; AMR++ v4 otherwise clones latest at run time
   # MEGARes v4.00 (data/amr/megares_database_v4.00.fasta, 11,506 sequences) ships with the pinned AMR++ commit.
   # AMR++ v4 defaults kept: count_mode fragment, group_aware Y, min_gene_fraction 0, min_query_coverage 0.
-  use_snp_confirmed_matrix: false  # false = AMR_analytic_matrix.csv, then the same SNP-gene removal as arm 1 (like for like).
-                                   # true = AMR++ v4 SNP-confirmed counts.
+  use_snp_confirmed_matrix: true   # FINAL ANALYSIS (Erika, 2026-12-16): AMR++ v4 SNP-confirmed counts; SNP genes are NOT
+                                   # deleted afterwards, because v4 already keeps only reads with a confirmed resistance SNP.
+                                   # false = AMR_analytic_matrix.csv, then the same SNP-gene removal as arm 1 (like for like).
   slurm_account: open
   slurm_partition: basic          # Roar Collab partition; open is the account
 
@@ -128,10 +129,11 @@ controls:
 # Decontamination variants built side by side. primary drives the main figures.
 decontam:
   variants: [none, neg_only, neg_zymo]
-  primary: neg_only              # Claude recommendation 2026-12-07, awaiting Erika's decision
+  primary: neg_only              # FINAL (Erika, 2026-12-16): negative control K9 only; no Zymo gene deletion
   method: prevalence             # ORIGINAL
   threshold: 0.5                 # ORIGINAL
-  remove_snp_confirmation_genes: true   # ORIGINAL (both Stephanie and Sophia)
+  remove_snp_confirmation_genes: true   # ORIGINAL (both Stephanie and Sophia). Applies to arm 1 (v2) only when the v4 arm
+                                        # uses SNP-confirmed counts: those are never deleted (rules/resistome_analysis.smk).
   zymo_expected_rds: null        # ORIGINAL file zymo-amr.rds (Stephanie's OneDrive, Shared-Projects/1.Tutorials/ZymoAMR),
                                  # referenced in decontam.R since Jul 2023. Set path when found.
   zymo_expected_matrix: null     # NOT ORIGINAL fallback: an AMR++ matrix of sequenced Zymo standards, e.g. Sophia's
