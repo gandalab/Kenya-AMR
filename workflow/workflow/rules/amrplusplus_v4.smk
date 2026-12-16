@@ -74,6 +74,10 @@ rule amrplusplus_v4_resistome:
         done
         printf "process {{ clusterOptions = '--ntasks=1 --nodes=1 --account={params.account} --partition={params.partition}' }}\n" \
           > {params.out}.slurm.config
+        # Pin the Python that AMR++ processes call to this conda env's (it has pysam and biopython); a bare
+        # "python3" on the SLURM nodes can resolve to a system Python without pysam (failed 2026-12-16).
+        PY=$(command -v python3); "$PY" -c "import pysam, Bio, pandas" || {{ echo "conda env python lacks pysam/Bio/pandas" >&2; exit 1; }}
+        printf 'env {{ PYTHON3 = "%s" }}\n' "$PY" >> {params.out}.slurm.config
         OUT=$(realpath -m {params.out}); WORK=$(realpath -m {params.work}); READS=$(realpath {params.reads})
         CFG=$(realpath {params.out}.slurm.config)
         (cd {params.dir} && nextflow run main_AMR++.nf -profile local_slurm -c $CFG -work-dir $WORK -resume \
