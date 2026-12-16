@@ -1,6 +1,15 @@
 import pandas as pd
 
 R = config["results_dir"]
+TRIM = config.get("trimming", {"tool": "trimmomatic", "compare_fastp": False})
+TRIM_TOOL = TRIM.get("tool", "trimmomatic")
+FASTP_ON = TRIM_TOOL == "fastp" or TRIM.get("compare_fastp", False)
+
+
+def trimmed_reads(wildcards):
+    """Trimmed read pairs that feed host removal: Trimmomatic (01_qc, ORIGINAL) or fastp (01_qc_fastp, NEW)."""
+    d = "01_qc_fastp" if TRIM_TOOL == "fastp" else "01_qc"
+    return {"p1": f"{R}/{d}/{wildcards.sample}.1P.fastq.gz", "p2": f"{R}/{d}/{wildcards.sample}.2P.fastq.gz"}
 MICROVIZ = f"{R}/resources/microviz_0.10.7.ok"   # made by rule install_microviz (report.smk)
 QC_GATE = f"{R}/05_readqc/qc_approved.ok"         # made by rule qc_gate (qc.smk) after Erika signs off the read QC
 QC_GATE_ON = config.get("readqc", {}).get("gate", True)
@@ -108,4 +117,6 @@ def all_targets():
     if START != "amr_matrix":
         t += [f"{R}/01_qc/trimmomatic_stats.tsv", f"{R}/02_host/host_removal_stats.tsv",
               f"{R}/05_readqc/multiqc_pretrim.html", f"{R}/05_readqc/multiqc_posttrim.html"]
+        if FASTP_ON:
+            t += [f"{R}/05_readqc/multiqc_posttrim_fastp.html"]
     return t

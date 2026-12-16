@@ -93,6 +93,22 @@ readqc:
   gate: true
   signoff: config/qc_signoff.yaml
 
+# Trimming tool (NEW 2026-12-16). Erika's MultiQC review found adapter content left after Trimmomatic, which
+# used AMR++ v2's nextera.fa although the library kit is unconfirmed (TruSeq adapters would then not be clipped).
+#   tool: which trimmed reads feed host removal and everything downstream (trimmomatic = ORIGINAL).
+#   compare_fastp: also run fastp on every sample and build its own after-trimming MultiQC report, to compare.
+trimming:
+  tool: trimmomatic
+  compare_fastp: true
+  fastp:                         # fastp 1.4.0 (Chen et al. 2018, doi:10.1093/bioinformatics/bty560)
+    detect_adapter_for_pe: true  # finds adapters from read-pair overlap, whatever the kit
+    adapter_fasta: workflow/resources/adapters_truseq_nextera.fa   # plus TruSeq and Nextera sequences explicitly
+    cut_front_quality: 3         # like LEADING:3 (window 1)
+    cut_right_window: 4          # like SLIDINGWINDOW:4:15
+    cut_right_quality: 15
+    length_required: 36          # like MINLEN:36
+    trim_poly_g: true            # poly-G tails from 2-colour chemistry (NextSeq/NovaSeq)
+
 # ---------------------------------------------------------------------------
 # Taxonomy (Kraken2 + Bracken on AMR++ non-host reads)
 # ---------------------------------------------------------------------------

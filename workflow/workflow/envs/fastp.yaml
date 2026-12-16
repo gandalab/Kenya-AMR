@@ -1,0 +1,4 @@
+# NEW alternative trimmer (2026-12-16)
+channels: [conda-forge, bioconda]
+dependencies:
+  - fastp=1.4.0

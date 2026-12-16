@@ -95,6 +95,8 @@ The first job, `sra_runinfo`, runs on the login node because compute nodes may l
 
 ## Read QC checkpoint (manual approval)
 
+Acceptance criteria and the decision log: [Read QC acceptance criteria](https://claude.ai/artifact/XkvCJpZQQs2iCpDRR8jqxX). Trimming tool: `trimming.tool` in `config/config.yaml` (trimmomatic, the original, or fastp 1.4.0); with `trimming.compare_fastp: true` fastp also runs on every sample and gets its own report, `multiqc_posttrim_fastp.html`.
+
 The pipeline makes FastQC reports for raw and trimmed reads and two MultiQC reports to compare, `multiqc_pretrim.html` (raw reads) and `multiqc_posttrim.html` (trimmed reads plus the Trimmomatic logs), in
 `results/05_readqc/`, then stops before host removal. Nothing downstream runs until `config/qc_signoff.yaml` says
 `approved: true` with the `trimming_fingerprint` of the current trimming settings (shown in
