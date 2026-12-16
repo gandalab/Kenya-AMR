@@ -107,5 +107,5 @@ def all_targets():
         t += [f"{R}/30_function/tables/function_long_with_metadata.tsv"]
     if START != "amr_matrix":
         t += [f"{R}/01_qc/trimmomatic_stats.tsv", f"{R}/02_host/host_removal_stats.tsv",
-              f"{R}/05_readqc/multiqc_report.html"]
+              f"{R}/05_readqc/multiqc_pretrim.html", f"{R}/05_readqc/multiqc_posttrim.html"]
     return t

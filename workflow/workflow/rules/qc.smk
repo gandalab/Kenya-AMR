@@ -60,13 +60,15 @@ rule trimming_fingerprint:
 
 
 rule multiqc:
+    """Two reports so trimming can be judged side by side: before (raw FastQC) and after (trimmed FastQC + Trimmomatic)."""
     input:
         fq=expand(f"{R}/05_readqc/fastqc/{{stage}}/{{sample}}_{{read}}_fastqc.zip",
                   stage=["raw", "trimmed"], sample=SAMPLES, read=["R1", "R2"]),
         trim=expand(f"{R}/01_qc/{{sample}}.trimmomatic.stats.log", sample=SAMPLES),
         fp=rules.trimming_fingerprint.output,
     output:
-        f"{R}/05_readqc/multiqc_report.html",
+        pre=f"{R}/05_readqc/multiqc_pretrim.html",
+        post=f"{R}/05_readqc/multiqc_posttrim.html",
     params:
         d=f"{R}/05_readqc",
         trimdir=f"{R}/01_qc",
@@ -75,7 +77,11 @@ rule multiqc:
     conda:
         "../envs/qc.yaml"
     shell:
-        "multiqc --force -o {params.d} -n multiqc_report.html {params.d}/fastqc {params.trimdir} > {log} 2>&1"
+        """
+        (multiqc --force -o {params.d} -n multiqc_pretrim.html -i "Before trimming (raw reads)" {params.d}/fastqc/raw
+         multiqc --force -o {params.d} -n multiqc_posttrim.html -i "After trimming (Trimmomatic)" \
+           {params.d}/fastqc/trimmed {params.trimdir}/*.trimmomatic.stats.log) > {log} 2>&1
+        """
 
 
 rule qc_gate:
@@ -92,7 +98,7 @@ rule qc_gate:
         if not ok:
             raise ValueError(
                 "\n\nQC CHECKPOINT: read QC is not approved for the current trimming settings.\n"
-                f"  1. Open {input.report[0]} and inspect it.\n"
+                f"  1. Open {input.report[0]} (before) and {input.report[1]} (after) and compare them.\n"
                 f"  2. If trimming is good enough, edit {input.signoff}: approved: true, approved_by, date,\n"
                 f"     trimming_fingerprint: {TRIM_FP}\n"
                 "  3. If not, tighten amrplusplus.trimmomatic in config/config.yaml and rerun; the report is\n"

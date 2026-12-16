@@ -95,7 +95,7 @@ The first job, `sra_runinfo`, runs on the login node because compute nodes may l
 
 ## Read QC checkpoint (manual approval)
 
-The pipeline makes FastQC reports for raw and trimmed reads and one MultiQC report (with the Trimmomatic logs) in
+The pipeline makes FastQC reports for raw and trimmed reads and two MultiQC reports to compare, `multiqc_pretrim.html` (raw reads) and `multiqc_posttrim.html` (trimmed reads plus the Trimmomatic logs), in
 `results/05_readqc/`, then stops before host removal. Nothing downstream runs until `config/qc_signoff.yaml` says
 `approved: true` with the `trimming_fingerprint` of the current trimming settings (shown in
 `results/05_readqc/trimming_fingerprint.txt` and in the stop message). If the report shows trimming is not good

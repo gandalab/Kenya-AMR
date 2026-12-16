@@ -1,6 +1,6 @@
 # Read-QC sign-off. The pipeline stops before host removal until this says approved: true for the
 # trimming settings now in config.yaml. Steps:
-#   1. Open results/05_readqc/multiqc_report.html (FastQC raw and trimmed + Trimmomatic) and inspect it.
+#   1. Open results/05_readqc/multiqc_pretrim.html (raw FastQC) and multiqc_posttrim.html (trimmed FastQC + Trimmomatic) and inspect it.
 #   2. Good enough: set approved: true, your name, the date, and copy the fingerprint from
 #      results/05_readqc/trimming_fingerprint.txt (also printed in the error message when the gate stops).
 #   3. Not good enough: leave approved: false, tighten amrplusplus.trimmomatic in config.yaml and rerun.
