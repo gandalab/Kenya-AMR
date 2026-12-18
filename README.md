@@ -24,7 +24,7 @@ From the repository root, in the `smk9` environment:
 
 ```bash
 snakemake --profile profiles/roar -n       # lists the jobs, runs nothing
-sbatch profiles/roar/submit.sbatch         # runs it; resubmit to continue after a stop
+sbatch /storage/group/evk5387/default/kenya-amr-final/profiles/roar/submit.sbatch   # from any folder; runs it; resubmit to continue after a stop
 ```
 
 Results go to `/scratch/evk5387/kenya-amr-final/results`. Scratch is purged after 30 days unused, so copy `02_qc`, `04_taxonomy`, `05_resistome/*.csv` and `06_summary` to group storage when the run is done.
