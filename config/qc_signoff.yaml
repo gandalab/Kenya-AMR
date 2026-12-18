@@ -1,0 +1,10 @@
+# Read QC sign-off. The pipeline stops before host removal unless this approves the current trimming settings.
+#   1. Compare results/02_qc/multiqc_pretrim.html (before) with multiqc_posttrim.html (after).
+#      Acceptance criteria and decision log: https://claude.ai/artifact/XkvCJpZQQs2iCpDRR8jqxX
+#   2. Good enough: set approved: true and fill in the rest; the fingerprint is in results/02_qc/trimming_fingerprint.txt.
+#   3. Not good enough: change trimming.fastp in config/config.yaml and rerun. The old sign-off no longer applies.
+approved: true
+approved_by: "Erika Ganda"
+date: "2026-12-18"
+trimming_fingerprint: "8c0da9bb92f7"
+notes: "fastp 1.4.0 on raw reads, approved from the reports already made with these same settings. Entered by Claude from Erika's decision in the project chat."

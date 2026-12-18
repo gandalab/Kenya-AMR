@@ -1,0 +1,33 @@
+# Kenya dairy resistome: final analysis pipeline.
+#
+#   SRA reads -> fastp -> FastQC/MultiQC -> [QC sign-off] -> host removal -> Kraken2/Bracken
+#                                                                         -> AMR++ v4 (MEGARes 4)
+#   then: reads kept at each step, and what is in the two controls
+#
+# Run from the repository root:  snakemake --profile profiles/roar
+
+from snakemake.utils import min_version
+
+min_version("8.0")
+
+configfile: "config/config.yaml"
+
+
+include: "rules/common.smk"
+include: "rules/reads.smk"
+include: "rules/qc.smk"
+include: "rules/host.smk"
+include: "rules/taxonomy.smk"
+include: "rules/resistome.smk"
+include: "rules/summary.smk"
+
+
+rule all:
+    default_target: True
+    input:
+        f"{R}/02_qc/multiqc_pretrim.html",
+        f"{R}/02_qc/multiqc_posttrim.html",
+        f"{R}/04_taxonomy/bracken.biom",
+        f"{R}/05_resistome/SNPconfirmed_AMR_analytic_matrix.csv",
+        f"{R}/06_summary/reads_per_step.tsv",
+        f"{R}/06_summary/controls_report.md",

@@ -1,0 +1,6 @@
+# Controls report
+channels: [conda-forge, bioconda]
+dependencies:
+  - r-base=4.2
+  - bioconductor-phyloseq=1.42.0
+  - bioconductor-decontam=1.18.0
