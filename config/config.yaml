@@ -1,53 +1,19 @@
-# Kenya dairy resistome: final analysis settings. Every setting used in the paper is in this file.
-
-samples: config/samples.tsv            # 24 farm libraries, K9 (negative control), K10 (ZymoBIOMICS positive control)
-results_dir: /scratch/evk5387/kenya-amr-final/results   # Roar scratch is purged after 30 days unused
-
-bioproject: PRJNA1069049               # raw reads; run accessions and expected read pairs are in config/samples.tsv
-
-# Trimming: fastp on the raw reads (approved 2026-12-18, config/qc_signoff.yaml).
-# Changing anything under "fastp" changes the fingerprint, and the pipeline stops again for a new sign-off.
-trimming:
+# Side test, not the final pipeline: what does host removal discard, and what changes with a stricter rule?
+samples: config/samples.tsv
+results_dir: /scratch/evk5387/kenya-amr-hosttest/results
+trimming:                              # same settings as the final pipeline
   fastp:
-    detect_adapter_for_pe: true        # finds adapters from read-pair overlap
     adapter_fasta: workflow/resources/adapters_truseq_nextera.fa
-    cut_front_quality: 3               # trim 5' bases below Q3
-    cut_right_window: 4                # sliding window of 4 bases from the 5' end ...
-    cut_right_quality: 15              # ... cut when its mean quality drops below Q15
-    length_required: 36                # drop reads shorter than 36 bp
-    trim_poly_g: true
-
-qc_signoff: config/qc_signoff.yaml
-
-# Host removal: bwa mem to the cattle genome; a pair is kept only if neither mate aligns.
-host:
-  name: GCF_002263795.1_ARS-UCD1.2
-  url: https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/002/263/795/GCF_002263795.1_ARS-UCD1.2/GCF_002263795.1_ARS-UCD1.2_genomic.fna.gz
-  md5: a3edf29fb9098c24538bcc6361a760e8
-
-# Taxonomy
-kraken2:
+    cut_front_quality: 3
+    cut_right_window: 4
+    cut_right_quality: 15
+    length_required: 36
+host_index: /scratch/evk5387/kenya-amr-2026/results/resources/host/host.fa.gz   # ARS-UCD1.2, already indexed
+kraken2:                               # same database and settings as the final pipeline
   db: /storage/group/evk5387/default/sophia_kenney/kraken_bracken/kraken2/krakendbstandard
-                                       # custom Standard build, 2023-07-16: archaea, bacteria, human, plasmid, viral
   confidence: 0.0
   minimum_hit_groups: 3
-bracken:
-  read_length: 151
-  level: S
-  threshold: 0                         # minimum reads per species before re-estimation (Bracken default is 10)
-
-# Resistome: AMR++ v4 with MEGARes v4.00 (11,506 sequences, shipped with this AMR++ release)
-amrplusplus:
-  repo: https://github.com/Microbial-Ecology-Group/AMRplusplus.git
-  tag: v4_manuscript_release           # commit cc211e5
-  snp_repo: https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git
-  snp_commit: 8401ce3fff2860b257a9bcef23ac155e1e3e5222
-  min_gene_fraction: 0.8               # a gene counts only if reads cover at least 80% of its length
-  slurm_account: open
-  slurm_partition: basic
-
-# Controls: reported first. Nothing is removed from the farm counts in this pipeline.
-controls:
-  negative: K9
-  positive: K10
-  decontam_threshold: 0.5              # decontam prevalence method; the report lists what it WOULD flag
+# Current rule: discard a pair on any match to cattle (final pipeline).
+# Stricter rule: discard it only when the better mate scores at least this (bwa: +1 per match, -4 per mismatch).
+# Change it and rerun: only the summary is redone. Multiples of 10.
+min_alignment_score: 60

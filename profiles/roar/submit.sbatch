@@ -1,7 +1,6 @@
 #!/bin/bash
-# Runs Snakemake itself as a small, long job. Submit from the repository root:
-#   sbatch profiles/roar/submit.sbatch
-#SBATCH --job-name=kenya-final
+# Runs Snakemake itself as a small, long job. From the repository root:  sbatch profiles/roar/submit.sbatch
+#SBATCH --job-name=kenya-hosttest
 #SBATCH --account=open
 #SBATCH --partition=basic
 #SBATCH --nodes=1
@@ -9,7 +8,7 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
 #SBATCH --time=48:00:00
-#SBATCH --output=/scratch/evk5387/kenya-amr-final/controller_%j.out
+#SBATCH --output=/scratch/evk5387/kenya-amr-hosttest/controller_%j.out
 
 set -eo pipefail
 source /storage/work/evk5387/miniforge3/bin/activate

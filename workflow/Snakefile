@@ -1,33 +1,127 @@
-# Kenya dairy resistome: final analysis pipeline.
-#
-#   SRA reads -> fastp -> FastQC/MultiQC -> [QC sign-off] -> host removal -> Kraken2/Bracken
-#                                                                         -> AMR++ v4 (MEGARes 4)
-#   then: reads kept at each step, and what is in the two controls
-#
+# Side test: compare two host-removal rules, read by read.
+#   raw reads -> fastp -> bwa mem to cattle -> every pair labelled with its best score -> Kraken2 (once, all pairs)
+#   -> taxonomy of what each rule keeps and discards, and of the difference between them
 # Run from the repository root:  snakemake --profile profiles/roar
 
-from snakemake.utils import min_version
-
-min_version("8.0")
+import pandas as pd
 
 configfile: "config/config.yaml"
 
+R = config["results_dir"]
+FP = config["trimming"]["fastp"]
+K2 = config["kraken2"]
+SAMPLES = pd.read_csv(config["samples"], sep="\t", dtype=str)["sample"].tolist()
 
-include: "rules/common.smk"
-include: "rules/reads.smk"
-include: "rules/qc.smk"
-include: "rules/host.smk"
-include: "rules/taxonomy.smk"
-include: "rules/resistome.smk"
-include: "rules/summary.smk"
+wildcard_constraints:
+    sample="K[0-9]+",
+
+localrules: all, summary
 
 
 rule all:
-    default_target: True
     input:
-        f"{R}/02_qc/multiqc_pretrim.html",
-        f"{R}/02_qc/multiqc_posttrim.html",
-        f"{R}/04_taxonomy/bracken.biom",
-        f"{R}/05_resistome/SNPconfirmed_AMR_analytic_matrix.csv",
-        f"{R}/06_summary/reads_per_step.tsv",
-        f"{R}/06_summary/controls_report.md",
+        f"{R}/summary/by_library.tsv",
+
+
+rule fastp:
+    input:
+        r1=f"{R}/00_raw/{{sample}}_R1.fastq.gz",
+        r2=f"{R}/00_raw/{{sample}}_R2.fastq.gz",
+        adapters=FP["adapter_fasta"],
+    output:
+        r1=temp(f"{R}/01_trimmed/{{sample}}_R1.fastq.gz"),
+        r2=temp(f"{R}/01_trimmed/{{sample}}_R2.fastq.gz"),
+        json=f"{R}/01_trimmed/{{sample}}.fastp.json",
+        html=temp(f"{R}/01_trimmed/{{sample}}.fastp.html"),
+    threads: 8
+    resources:
+        mem_mb=16000,
+        runtime=240,
+    log:
+        f"{R}/logs/fastp/{{sample}}.log",
+    conda:
+        "envs/fastp.yaml"
+    shell:
+        """
+        fastp -i {input.r1} -I {input.r2} -o {output.r1} -O {output.r2} \
+          --detect_adapter_for_pe --adapter_fasta {input.adapters} --trim_poly_g \
+          --cut_front --cut_front_window_size 1 --cut_front_mean_quality {FP[cut_front_quality]} \
+          --cut_right --cut_right_window_size {FP[cut_right_window]} --cut_right_mean_quality {FP[cut_right_quality]} \
+          --length_required {FP[length_required]} --thread {threads} \
+          --json {output.json} --html {output.html} > {log} 2>&1
+        """
+
+
+rule label_by_host_match:
+    """Label every pair with its best cattle score (_ASnone = no match). Also saves the discarded reads:
+    the current rule discards every labelled pair with a match, the stricter rule those at or above the minimum score."""
+    input:
+        r1=rules.fastp.output.r1,
+        r2=rules.fastp.output.r2,
+        idx=multiext(config["host_index"], ".amb", ".ann", ".bwt", ".pac", ".sa"),
+        awk="workflow/scripts/label_pairs.awk",
+    output:
+        r1=temp(f"{R}/02_labelled/{{sample}}_R1.fastq.gz"),
+        r2=temp(f"{R}/02_labelled/{{sample}}_R2.fastq.gz"),
+        d1=f"{R}/02_discarded/{{sample}}_R1.fastq.gz",
+        d2=f"{R}/02_discarded/{{sample}}_R2.fastq.gz",
+        scores=f"{R}/02_discarded/{{sample}}.scores.tsv",
+    params:
+        idx=config["host_index"],
+    threads: 16
+    resources:
+        mem_mb=32000,
+        runtime=720,
+    log:
+        f"{R}/logs/label/{{sample}}.log",
+    conda:
+        "envs/host.yaml"
+    shell:
+        """
+        (bwa mem -t {threads} {params.idx} {input.r1} {input.r2} \
+           | awk -v scores={output.scores} -v discard="samtools fastq -@ 2 -n -1 {output.d1} -2 {output.d2} -0 /dev/null -s /dev/null -" -f {input.awk} \
+           | samtools fastq -@ 4 -n -1 {output.r1} -2 {output.r2} -0 /dev/null -s /dev/null -) 2> {log}
+        """
+
+
+rule kraken2:
+    """Classify every pair once; count pairs by taxon and by cattle score (none, or bins of 10)."""
+    input:
+        r1=rules.label_by_host_match.output.r1,
+        r2=rules.label_by_host_match.output.r2,
+    output:
+        report=f"{R}/03_kraken2/{{sample}}.k2report",
+        counts=f"{R}/03_kraken2/{{sample}}.taxid_by_score.tsv",
+    threads: 16
+    resources:
+        mem_mb=100000,
+        runtime=360,
+    log:
+        f"{R}/logs/kraken2/{{sample}}.log",
+    conda:
+        "envs/kraken.yaml"
+    shell:
+        """
+        kraken2 --db {K2[db]} --threads {threads} --paired --gzip-compressed \
+          --confidence {K2[confidence]} --minimum-hit-groups {K2[minimum_hit_groups]} --report-minimizer-data \
+          --report {output.report} {input.r1} {input.r2} 2> {log} \
+          | awk -F'\\t' '{{n=split($2,a,"_AS"); b=(a[n]=="none") ? "none" : int(a[n]/10)*10; c[$3 "\\t" b]++}} END {{for (k in c) print k "\\t" c[k]}}' \
+          > {output.counts}
+        """
+
+
+rule summary:
+    input:
+        scores=expand(rules.label_by_host_match.output.scores, sample=SAMPLES),
+        reports=expand(rules.kraken2.output.report, sample=SAMPLES),
+        counts=expand(rules.kraken2.output.counts, sample=SAMPLES),
+        script="workflow/scripts/summary.py",
+        samples=config["samples"],
+    output:
+        f"{R}/summary/by_library.tsv",
+        expand(f"{R}/summary/taxonomy_{{rank}}.tsv", rank=["phylum", "genus", "species"]),
+        f"{R}/summary/discarded_by_score.tsv",
+    params:
+        cut=config["min_alignment_score"],
+    shell:
+        "python {input.script} {R} {input.samples} {params.cut}"

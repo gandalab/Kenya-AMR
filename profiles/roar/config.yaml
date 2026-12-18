@@ -1,6 +1,6 @@
 # Snakemake on Penn State Roar Collab (SLURM)
 executor: slurm
-jobs: 50
+jobs: 20
 use-conda: true
 conda-prefix: /storage/group/evk5387/default/kenya-amr-2026/conda-envs   # kept outside scratch
 latency-wait: 60

@@ -1,30 +1,17 @@
-# Kenya dairy resistome: final analysis
+# Side test: two host-removal rules compared
 
-Only the steps that go in the paper. The 2023 replication, tool comparisons and other side work are on the `snakemake-replication` branch and in the analysis notebook.
+Not part of the final pipeline.
 
-## Steps
+- **Current rule** (final pipeline): discard a read pair if `bwa mem` reports any match to the cattle genome.
+- **Stricter rule**: discard it only if the better mate reaches `min_alignment_score` in `config/config.yaml`.
 
-| Step | Tool | Settings | Output in `results/` |
-|---|---|---|---|
-| Raw reads | SRA, PRJNA1069049 | 24 farm libraries, K9 negative control, K10 ZymoBIOMICS positive control; read counts checked | `00_raw` |
-| Trimming | fastp 1.4.0 | adapters by pair overlap plus TruSeq and Nextera sequences, 5' Q3, sliding window 4 bases Q15, minimum 36 bp, poly-G | `01_trimmed` |
-| Read QC | FastQC 0.12.1, MultiQC 1.29 | one report before trimming, one after | `02_qc` |
-| **QC sign-off** | `config/qc_signoff.yaml` | the pipeline stops here unless the current trimming settings are approved | `02_qc/qc_approved.ok` |
-| Host removal | BWA-MEM 0.7.19, samtools 1.22.1 | ARS-UCD1.2 (GCF_002263795.1); a pair is kept only if neither mate aligns | `03_host_removed` |
-| Taxonomy | Kraken2 2.1.3, Bracken 2.9 | Standard database built 2023-07-16, confidence 0, 3 hit groups; species level, read length 151, threshold 0 | `04_taxonomy` |
-| Resistome | AMR++ v4 (cc211e5), MEGARes v4.00 | SNP-confirmed counts, gene fraction at least 0.8 | `05_resistome` |
-| Read counts | `reads_per_step.py` | read pairs left after each step, per library | `06_summary/reads_per_step.tsv` |
-| Controls | `controls_report.R` | gene groups and species in K9 and K10, and what decontam would flag; nothing is removed | `06_summary/controls_report.md` |
+Every trimmed pair is aligned to cattle, labelled with its best score, and classified once with Kraken2, so both rules are compared on the same reads. Trimming, the cattle genome and the Kraken2 settings are those of the final pipeline.
 
-All settings are in `config/config.yaml`. Sample-level analysis and figures will be added once the controls have been reviewed.
+`results/summary/`:
+- `by_library.tsv`: pairs each rule keeps and discards, the share Kraken2 classifies, and how far apart the two kept genus profiles are (Bray-Curtis, 0 = identical)
+- `taxonomy_phylum.tsv`, `taxonomy_genus.tsv`, `taxonomy_species.tsv`: each taxon in the reads kept by each rule, discarded by each rule, and in the difference
+- `discarded_by_score.tsv`: discarded pairs by alignment score, to judge the cutoff
 
-## Run on Roar Collab
+`results/02_discarded/`: the discarded reads (FASTQ). The score is at the end of each read name (`_AS21`); the stricter rule discards only those at or above the cutoff.
 
-From the repository root, in the `smk9` environment:
-
-```bash
-snakemake --profile profiles/roar -n       # lists the jobs, runs nothing
-sbatch profiles/roar/submit.sbatch         # runs it; resubmit to continue after a stop
-```
-
-Results go to `/scratch/evk5387/kenya-amr-final/results`. Scratch is purged after 30 days unused, so copy `02_qc`, `04_taxonomy`, `05_resistome/*.csv` and `06_summary` to group storage when the run is done.
+Run from the repository root: `snakemake --profile profiles/roar`. To try another cutoff, change it and rerun; only the summary is redone.
