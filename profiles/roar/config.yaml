@@ -2,7 +2,7 @@
 executor: slurm
 jobs: 20
 use-conda: true
-conda-prefix: /storage/group/evk5387/default/kenya-amr-2026/conda-envs   # kept outside scratch
+conda-prefix: /storage/group/evk5387/default/kenya-amr-hosttest-envs   # own folder: never share one with another run that may be going at the same time
 latency-wait: 60
 rerun-incomplete: true
 keep-going: true
