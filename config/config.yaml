@@ -19,11 +19,16 @@ trimming:
 
 qc_signoff: config/qc_signoff.yaml
 
-# Host removal: bwa mem to the cattle genome; a pair is kept only if neither mate aligns.
+# Host removal: bwa mem to the cattle genome; a pair is removed when either mate aligns with at least this score.
 host:
   name: GCF_002263795.1_ARS-UCD1.2
   url: https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/002/263/795/GCF_002263795.1_ARS-UCD1.2/GCF_002263795.1_ARS-UCD1.2_genomic.fna.gz
   md5: a3edf29fb9098c24538bcc6361a760e8
+  min_alignment_score: 60              # bwa score: +1 per matching base, -4 per mismatch, so about 60 matching bases.
+                                       # Set from the ZymoBIOMICS control (K10), which contains no cattle DNA: with no
+                                       # minimum, 31% of its pairs were removed and 99% of those classify as bacteria;
+                                       # at 60 it loses 0.13%. Across farms the genus profile barely moves
+                                       # (Bray-Curtis 0.012 to 0.075) while depth rises by about half.
 
 # Taxonomy
 kraken2:

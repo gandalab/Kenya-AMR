@@ -10,7 +10,7 @@ Only the steps that go in the paper. The 2023 replication, tool comparisons and 
 | Trimming | fastp 1.4.0 | adapters by pair overlap plus TruSeq and Nextera sequences, 5' Q3, sliding window 4 bases Q15, minimum 36 bp, poly-G | `01_trimmed` |
 | Read QC | FastQC 0.12.1, MultiQC 1.29 | one report before trimming, one after | `02_qc` |
 | **QC sign-off** | `config/qc_signoff.yaml` | the pipeline stops here unless the current trimming settings are approved | `02_qc/qc_approved.ok` |
-| Host removal | BWA-MEM 0.7.19, samtools 1.22.1 | ARS-UCD1.2 (GCF_002263795.1); a pair is kept only if neither mate aligns | `03_host_removed` |
+| Host removal | BWA-MEM 0.7.19, samtools 1.22.1 | ARS-UCD1.2 (GCF_002263795.1); a pair is removed when either mate aligns with at least the minimum score in `config.yaml` | `03_host_removed` |
 | Taxonomy | Kraken2 2.1.3, Bracken 2.9 | Standard database built 2023-07-16, confidence 0, 3 hit groups; species level, read length 151, threshold 0 | `04_taxonomy` |
 | Resistome | AMR++ v4 (cc211e5), MEGARes v4.00 | SNP-confirmed counts, gene fraction at least 0.8 | `05_resistome` |
 | Read counts | `reads_per_step.py` | read pairs left after each step, per library | `06_summary/reads_per_step.tsv` |

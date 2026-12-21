@@ -39,20 +39,22 @@ rule bwa_index_host:
 
 
 rule remove_host:
-    """Align trimmed pairs to the cattle genome and keep only pairs where neither mate aligns."""
+    """Align trimmed pairs to the cattle genome; drop a pair when either mate aligns with at least the minimum score.
+    Without a minimum, bwa mem reports chance matches of about 20 bp for read pairs, and about 30% of the pairs in
+    the ZymoBIOMICS control (no cattle DNA) were removed."""
     input:
         r1=rules.fastp.output.r1,
         r2=rules.fastp.output.r2,
         idx=rules.bwa_index_host.output,
         qc=ancient(rules.qc_gate.output),
+        split="workflow/scripts/split_host.awk",
     output:
         r1=f"{R}/03_host_removed/{{sample}}_R1.fastq.gz",
         r2=f"{R}/03_host_removed/{{sample}}_R2.fastq.gz",
-        idxstats=f"{R}/03_host_removed/{{sample}}.idxstats.tsv",
-        kept=f"{R}/03_host_removed/{{sample}}.pairs_kept.txt",
+        stats=f"{R}/03_host_removed/{{sample}}.host_stats.tsv",
     params:
         prefix=HOST_PREFIX,
-        tmp=f"{R}/03_host_removed/{{sample}}.tmp",
+        min_score=HOST["min_alignment_score"],
     threads: 16
     resources:
         mem_mb=32000,
@@ -63,14 +65,7 @@ rule remove_host:
         "../envs/host.yaml"
     shell:
         """
-        (rm -f {params.tmp}*
-         bwa mem -t {threads} {params.prefix} {input.r1} {input.r2} \
-           | samtools sort -@ {threads} -T {params.tmp}.sort -o {params.tmp}.bam -
-         samtools index {params.tmp}.bam
-         samtools idxstats {params.tmp}.bam > {output.idxstats}
-         samtools view -c -f 76 -F 2304 {params.tmp}.bam > {output.kept}
-         samtools view -u -f 12 -F 2304 {params.tmp}.bam \
-           | samtools collate -@ 4 -u -O - {params.tmp}.collate \
-           | samtools fastq -@ 4 -n -1 {output.r1} -2 {output.r2} -0 /dev/null -s /dev/null -
-         rm -f {params.tmp}*) > {log} 2>&1
+        (bwa mem -t {threads} {params.prefix} {input.r1} {input.r2} \
+           | awk -v min_score={params.min_score} -v stats={output.stats} -f {input.split} \
+           | samtools fastq -@ 4 -n -1 {output.r1} -2 {output.r2} -0 /dev/null -s /dev/null -) 2> {log}
         """

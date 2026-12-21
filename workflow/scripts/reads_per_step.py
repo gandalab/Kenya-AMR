@@ -39,7 +39,10 @@ with open(samples) as f, open(out, "w", newline="") as o:
         trimmed = summary["after_filtering"]["total_reads"] // 2
         if raw != int(s["read_pairs"]):
             sys.exit(f"{k}: {raw} raw pairs, but {s['read_pairs']} in {samples}")
-        kept = int(open(f"{R}/03_host_removed/{k}.pairs_kept.txt").read())
+        host = dict(line.rstrip("\n").split("\t") for line in open(f"{R}/03_host_removed/{k}.host_stats.tsv"))
+        if int(host["pairs_in"]) != trimmed:
+            sys.exit(f"{k}: {trimmed} trimmed pairs, but {host['pairs_in']} went into host removal")
+        kept = trimmed - int(host["pairs_removed_as_host"])
         cl = classified(f"{R}/04_taxonomy/kraken2/{k}.k2report")
         w.writerow([k, s["role"], raw, trimmed, round(100 * trimmed / raw, 2), kept,
                     round(100 * (1 - kept / trimmed), 2), cl, round(100 * cl / kept, 2) if kept else 0,

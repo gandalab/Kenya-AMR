@@ -4,7 +4,7 @@
 rule reads_per_step:
     input:
         fastp=expand(f"{R}/01_trimmed/{{sample}}.fastp.json", sample=SAMPLES),
-        kept=expand(f"{R}/03_host_removed/{{sample}}.pairs_kept.txt", sample=SAMPLES),
+        host=expand(f"{R}/03_host_removed/{{sample}}.host_stats.tsv", sample=SAMPLES),
         k2=expand(f"{R}/04_taxonomy/kraken2/{{sample}}.k2report", sample=SAMPLES),
         amr=rules.amrplusplus.output.snp,
         samples=config["samples"],
