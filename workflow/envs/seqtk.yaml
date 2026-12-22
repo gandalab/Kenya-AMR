@@ -1,5 +1,3 @@
-# SRA download
 channels: [conda-forge, bioconda]
 dependencies:
-  - sra-tools=3.1.1
-  - pigz=2.8
+  - seqtk=1.5

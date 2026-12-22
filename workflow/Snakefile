@@ -1,33 +1,156 @@
-# Kenya dairy resistome: final analysis pipeline.
+# Depth test: one library, five depths, the same resistome scoring on each.
 #
-#   SRA reads -> fastp -> FastQC/MultiQC -> [QC sign-off] -> host removal -> Kraken2/Bracken
-#                                                                         -> AMR++ v4 (MEGARes 4)
-#   then: reads kept at each step, and what is in the two controls
-#
-# Run from the repository root:  snakemake --profile profiles/roar
+# The stricter host rule left K6 with 1.51x more pairs than the old rule, but its
+# SNP-confirmed resistome counts doubled (147,710 to 297,140). If counts rose only
+# because there are more reads, counts should fall back in proportion when the same
+# reads are subsampled. If the 0.8 gene-fraction threshold is doing it, counts fall
+# faster than depth, because fewer genes reach 80% coverage at lower depth.
 
-from snakemake.utils import min_version
-
-min_version("8.0")
+import os
 
 configfile: "config/config.yaml"
 
+R = config["results_dir"].rstrip("/")
+SAMPLE = config["sample"]
+SRC = config["source_reads"].rstrip("/")
+V4 = config["amrplusplus"]
+GF = V4["min_gene_fraction"]
+AMRPP = f"{R}/resources/amrplusplus"
 
-include: "rules/common.smk"
-include: "rules/reads.smk"
-include: "rules/qc.smk"
-include: "rules/host.smk"
-include: "rules/taxonomy.smk"
-include: "rules/resistome.smk"
-include: "rules/summary.smk"
+# 0.250 -> "d250", so AMR++ reads the depth out of the sample name
+TAGS = {f"{SAMPLE}d{int(round(f * 1000)):03d}": f for f in config["fractions"]}
 
 
 rule all:
-    default_target: True
     input:
-        f"{R}/02_qc/multiqc_pretrim.html",
-        f"{R}/02_qc/multiqc_posttrim.html",
-        f"{R}/04_taxonomy/bracken.biom",
-        f"{R}/05_resistome/SNPconfirmed_AMR_analytic_matrix.csv",
-        f"{R}/06_summary/reads_per_step.tsv",
-        f"{R}/06_summary/controls_report.md",
+        f"{R}/summary/counts_by_depth.tsv",
+
+
+rule subsample:
+    """Bernoulli sampling with one seed for both mates, so the pairs stay matched."""
+    input:
+        r1=f"{SRC}/{SAMPLE}_R1.fastq.gz",
+        r2=f"{SRC}/{SAMPLE}_R2.fastq.gz",
+    output:
+        r1=f"{R}/reads/{{tag}}_R1.fastq.gz",
+        r2=f"{R}/reads/{{tag}}_R2.fastq.gz",
+        n=f"{R}/reads/{{tag}}.pairs.txt",
+    params:
+        frac=lambda w: TAGS[w.tag],
+        seed=config["seed"],
+    threads: 4
+    resources:
+        mem_mb=8000,
+        runtime=360,
+    log:
+        f"{R}/logs/subsample/{{tag}}.log",
+    conda:
+        "envs/seqtk.yaml"
+    shell:
+        """
+        (if [ "{params.frac}" = "1.0" ] || [ "{params.frac}" = "1.000" ]; then
+             ln -sf $(realpath {input.r1}) {output.r1}
+             ln -sf $(realpath {input.r2}) {output.r2}
+         else
+             seqtk sample -s{params.seed} {input.r1} {params.frac} | gzip -1 > {output.r1}
+             seqtk sample -s{params.seed} {input.r2} {params.frac} | gzip -1 > {output.r2}
+         fi
+         echo $(( $(zcat {output.r1} | wc -l) / 4 )) > {output.n}
+         echo $(( $(zcat {output.r2} | wc -l) / 4 )) >> {output.n}) > {log} 2>&1
+        """
+
+
+rule check_pairs:
+    """Both mates must have the same number of reads, or the subsample is not paired."""
+    input:
+        expand(f"{R}/reads/{{tag}}.pairs.txt", tag=TAGS),
+    output:
+        f"{R}/reads/pairs_ok.txt",
+    run:
+        with open(output[0], "w") as o:
+            for p in input:
+                a, b = [int(x) for x in open(p).read().split()]
+                if a != b:
+                    raise ValueError(f"{p}: {a} vs {b} reads, mates do not match")
+                o.write(f"{os.path.basename(p).split('.')[0]}\t{a}\n")
+
+
+rule get_amrplusplus:
+    output:
+        main=f"{AMRPP}/main_AMR++.nf",
+        snp=f"{AMRPP}/bin/AmrPlusPlus_SNP/SNP_Verification.py",
+    params:
+        repo=V4["repo"], tag=V4["tag"],
+        snp_repo=V4["snp_repo"], snp_commit=V4["snp_commit"],
+        dir=AMRPP,
+    log:
+        f"{R}/logs/get_amrplusplus.log",
+    shell:
+        """
+        (rm -rf {params.dir}
+         git clone {params.repo} {params.dir}
+         git -C {params.dir} checkout {params.tag}
+         git clone {params.snp_repo} {params.dir}/bin/AmrPlusPlus_SNP
+         git -C {params.dir}/bin/AmrPlusPlus_SNP checkout {params.snp_commit}
+         chmod +x {params.dir}/bin/*
+         echo "AMR++ $(git -C {params.dir} rev-parse HEAD)"
+         echo "SNP tool $(git -C {params.dir}/bin/AmrPlusPlus_SNP rev-parse HEAD)") > {log} 2>&1
+        """
+
+
+rule amrplusplus:
+    """One AMR++ run over all depths at once, so they are scored identically and in parallel."""
+    input:
+        reads=expand(f"{R}/reads/{{tag}}_R{{r}}.fastq.gz", tag=TAGS, r=[1, 2]),
+        ok=rules.check_pairs.output,
+        main=rules.get_amrplusplus.output.main,
+        snp=rules.get_amrplusplus.output.snp,
+    output:
+        all=f"{R}/resistome/AMR_analytic_matrix.csv",
+        snp=f"{R}/resistome/SNPconfirmed_AMR_analytic_matrix.csv",
+    params:
+        reads=f"{R}/reads",
+        out=f"{R}/resistome/amrplusplus_output",
+        work=f"{R}/resistome/nextflow_work",
+        cfg=f"{R}/resistome/slurm.config",
+        gf=GF, dir=AMRPP,
+        account=V4["slurm_account"], partition=V4["slurm_partition"],
+    threads: 2
+    resources:
+        mem_mb=8000,
+        runtime=2880,
+    log:
+        f"{R}/logs/amrplusplus.log",
+    conda:
+        "envs/amrplusplus.yaml"
+    shell:
+        """
+        exec > {log} 2>&1
+        PY=$(command -v python3)
+        "$PY" -c "import pysam, Bio, pandas"
+        printf "process {{ clusterOptions = '--ntasks=1 --nodes=1 --account={params.account} --partition={params.partition}' }}\n" > {params.cfg}
+        printf 'env {{ PYTHON3 = "%s" }}\n' "$PY" >> {params.cfg}
+        OUT=$(realpath -m {params.out}); WORK=$(realpath -m {params.work})
+        READS=$(realpath {params.reads}); CFG=$(realpath {params.cfg})
+        rm -rf "$OUT"
+        (cd {params.dir} && nextflow run main_AMR++.nf -profile local_slurm -c "$CFG" -work-dir "$WORK" -resume \
+           --pipeline resistome --reads "$READS/*_R{{1,2}}.fastq.gz" --output "$OUT" --snp Y --min_gene_fraction {params.gf})
+        ALL=$(find "$OUT" -name 'AMR_{params.gf}gf_*analytic_matrix.csv')
+        SNP=$(find "$OUT" -name 'SNPconfirmed_AMR_{params.gf}gf_*analytic_matrix.csv')
+        if [ ! -f "$SNP" ]; then echo "ERROR: no SNP-confirmed matrix; see .command.err files in $WORK"; exit 1; fi
+        cp "$ALL" {output.all}
+        cp "$SNP" {output.snp}
+        """
+
+
+rule summary:
+    input:
+        snp=rules.amrplusplus.output.snp,
+        all=rules.amrplusplus.output.all,
+        pairs=rules.check_pairs.output,
+    output:
+        f"{R}/summary/counts_by_depth.tsv",
+    log:
+        f"{R}/logs/summary.log",
+    script:
+        "scripts/depth_summary.py"

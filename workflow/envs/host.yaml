@@ -1,5 +1,0 @@
-# Host removal (same bwa and samtools versions as the AMR++ v4 environment)
-channels: [conda-forge, bioconda]
-dependencies:
-  - bwa=0.7.19
-  - samtools=1.22.1

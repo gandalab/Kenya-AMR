@@ -1,4 +1,0 @@
-# Trimming
-channels: [conda-forge, bioconda]
-dependencies:
-  - fastp=1.4.0
