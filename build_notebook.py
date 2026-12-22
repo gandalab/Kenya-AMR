@@ -1,10 +1,12 @@
 """Build the Kenya AMR lab notebook (Jupyter) from the pipeline repositories plus analysis cells.
 
 Usage: python build_notebook.py <final-pipeline checkout> <snakemake-replication checkout>/workflow \
-                                <host-removal-test checkout> <data dir> <out.ipynb>
-<data dir> holds trimming_comparison_per_sample.tsv and multiqc/ (the three MultiQC reports).
+                                <host-removal-test checkout> <depth-test checkout> <data dir> <out.ipynb>
+<data dir> holds trimming_comparison_per_sample.tsv, multiqc/ (the three MultiQC reports) and data/ (result tables).
+NB_LEVEL=1..4 builds the notebook as it stood after each update of 2026-12-22 (default: everything).
 Script and config cells are copied verbatim from the checkouts; only cells starting "# RUN HERE" are executed.
 """
+import os
 import re
 import subprocess
 import sys
@@ -13,7 +15,8 @@ from pathlib import Path
 import nbformat as nbf
 from nbclient import NotebookClient
 
-FINAL, REPL, HOSTT, DATA, OUT = (Path(a) for a in sys.argv[1:6])
+FINAL, REPL, HOSTT, DEPTH, DATA, OUT = (Path(a) for a in sys.argv[1:7])
+L = int(os.environ.get("NB_LEVEL", "99"))   # build stages, so each update is its own commit
 
 
 def commit(repo):
@@ -63,12 +66,19 @@ def yaml_block(rel, key, repo=None):
     return "\n".join(out)
 
 
-CF, CR, CH = commit(FINAL), commit(REPL), commit(HOSTT)
+CF, CR, CH, CD = commit(FINAL), commit(REPL), commit(HOSTT), commit(DEPTH)
 GH = "https://github.com/gandalab/Kenya-AMR"
 FP_DIR = "/storage/group/evk5387/default/kenya-amr-final"
 FP_RES = "/scratch/evk5387/kenya-amr-final/results"
 
 # ================================================================== header
+REPOROWS = [
+    (1, f"| Final pipeline | [`final-pipeline`]({GH}/tree/final-pipeline) | `{CF}` | Only the steps in the paper (Steps 0 to 9) |"),
+    (1, f"| Host-removal test | [`host-removal-test`]({GH}/tree/host-removal-test) | `{CH}` | Side analysis C |"),
+    (4, f"| Depth test | [`depth-test`]({GH}/tree/depth-test) | `{CD}` | Side analysis D |"),
+    (1, f"| 2023 replication and tool comparisons | [`snakemake-replication`]({GH}/tree/snakemake-replication) | `{CR}` | Side analysis A |"),
+    (1, f"| This notebook | [`lab-notebook`]({GH}/tree/lab-notebook) | | Updated in place; every change is a commit |"),
+]
 md(f"""
 # Kenya Dairy Resistome: Analysis Notebook
 
@@ -76,7 +86,7 @@ Principal Investigator: Erika Ganda
 
 Roar Collab runs: Erika Ganda. Pipeline code and this notebook drafted with Claude and reviewed by Erika.
 
-Edited on: December 18th, 2026
+Edited on: December 22nd, 2026
 
 **Purpose: To document, step by step, the final analysis of the Kenya dairy manure shotgun metagenomes (26 libraries: 24 farms, K9 negative extraction control, K10 ZymoBIOMICS positive control), so every number in the paper can be traced to a rule, a setting and a log, and to keep the side analyses that informed each decision in one place.**
 
@@ -84,16 +94,17 @@ Edited on: December 18th, 2026
 
 | Code | Branch | Commit | Role |
 |---|---|---|---|
-| Final pipeline | [`final-pipeline`]({GH}/tree/final-pipeline) | `{CF}` | Only the steps in the paper (Steps 0 to 9) |
-| Host-removal test | [`host-removal-test`]({GH}/tree/host-removal-test) | `{CH}` | Side analysis C |
-| 2023 replication and tool comparisons | [`snakemake-replication`]({GH}/tree/snakemake-replication) | `{CR}` | Side analysis A |
-| This notebook | [`lab-notebook`]({GH}/tree/lab-notebook) | | Updated in place; every change is a commit |
+""" + "\n".join(r for lv, r in REPOROWS if L >= lv) + """
 
-*How to read this notebook: script and config cells are copied verbatim from the branches above and are for reference only; they run on Roar, not here. Cells that start with `# RUN HERE` read result files copied back from Roar and build the tables and figures. Results marked **PENDING** are not in yet.*
+*How to read this notebook: script and config cells are copied verbatim from the branches above and are for reference only; they run on Roar, not here. Cells that start with `# RUN HERE` read result files (in `data/`, `multiqc/` and the trimming table) and build the tables and figures. Results marked **PENDING** are not in yet.*
 """)
 
-md("""
-## Status at a glance (December 18th, 2026)
+def status(lv_res):
+    """Pick the status text for the highest level reached."""
+    return [t for lv, t in lv_res if L >= lv][-1]
+
+md(f"""
+## Status at a glance (December 22nd, 2026)
 
 | Step | What | Status |
 |---|---|---|
@@ -102,29 +113,50 @@ md("""
 | 2 | Trimming with fastp | Done |
 | 3 | Read QC (FastQC + MultiQC before and after trimming) | Done |
 | 4 | Read-QC sign-off | **Approved 2026-12-18 (fastp)** |
-| 5 | Host removal (ARS-UCD1.2) | Running in the final pipeline (Slurm controller job 58846705, submitted about 12:00 PM 2026-12-18); rule under test (side analysis C) |
-| 6 | Taxonomy (Kraken2 + Bracken) | PENDING (same run) |
-| 7 | Resistome (AMR++ v4 / MEGARes 4.00, gene fraction 0.8) | PENDING (same run) |
-| 8 | Reads kept per step; K9 and K10 controls report | PENDING (same run) |
+| 5 | Host removal (ARS-UCD1.2, minimum alignment score 60) | {status([(1, "Rule switched 2026-12-21; results pending here"), (3, "Done: final rerun job 58903995, finished 2026-12-21")])} |
+| 6 | Taxonomy (Kraken2 + Bracken) | {status([(1, "PENDING"), (3, "Done (same run)")])} |
+| 7 | Resistome (AMR++ v4 / MEGARes 4.00, gene fraction 0.8) | {status([(1, "PENDING"), (3, "Done (same run); MLS23S question open (side E)")])} |
+| 8 | Reads kept per step; K9 and K10 controls report | {status([(1, "PENDING"), (3, "Done; no decontam (decided 2026-12-19)")])} |
 | 9 | Tool and database versions | Listed |
 | A | Side: Trimmomatic vs fastp | Done; decided fastp |
 | B | Side: what host removal removes (alignment check) | Done |
-| C | Side: current vs stricter host-removal rule | PENDING (Slurm controller job 58847612) |
+| C | Side: current vs stricter host-removal rule | {status([(1, "PENDING"), (2, "Done (job 58868328); stricter rule adopted 2026-12-21")])} |
+| D | Side: sequencing depth vs resistome counts | {status([(1, "Not started"), (4, "**PENDING** (job 58940932, submitted 2026-12-22)")])} |
+| E | Side: MLS23S (one 23S rRNA reference) | {status([(1, "Not started"), (4, "**OPEN**, not verified on the final matrix")])} |
 """)
 
+DECISIONS = [
+    (1, "| 2026-12-15 | `holstein.fa` (2023 host genome) is unrecoverable; ARS-UCD1.2 (GCF_002263795.1) is the documented substitute. | Erika | Step 5 |"),
+    (1, "| 2026-12-16 | Final resistome: AMR++ v4 / MEGARes 4.00, SNP-confirmed counts, gene fraction 0.8. Report K9 and K10 first; decontam (K9 only) only if the controls call for it; no Zymo-based or SNP-gene deletion. | Erika | Steps 7, 8 |"),
+    (1, "| 2026-12-16 | Trimmomatic (AMR++ v2 settings) rejected after MultiQC review: adapter content not cleaned. Try fastp. | Erika | Side A |"),
+    (1, "| 2026-12-18 | **Read QC approved: fastp 1.4.0 on raw reads.** Nextera adapter removed to below 0.1% in every file (Trimmomatic left 1.2% to 2.3%); fastp loses 0.16 to 0.34 percentage points more pairs. Sign-off fingerprint `8c0da9bb92f7`. | Erika | Step 4, Side A |"),
+    (1, "| 2026-12-18 | Clean final pipeline with only the paper's steps (branch `final-pipeline`); side work stays in this notebook and on other branches. | Erika | Step 0 |"),
+    (1, "| 2026-12-18 | Host removal: keep the any-match rule for the first final run (job 58846705) and test a stricter rule in parallel. The alignment check showed most removed reads are short chance matches, not cattle DNA. | Erika | Sides B, C |"),
+    (1, "| 2026-12-18 | Every command given for Roar uses absolute paths. | Erika | Step 0 |"),
+    (1, "| 2026-12-18 | This notebook lives in GitHub (branch `lab-notebook`) and is updated in place, one commit per change. | Erika | |"),
+    (3, "| 2026-12-19 | **No decontam.** In her words: \"no decontam it is obvious negative control was clean, taxonomy on positive control tracks although the proportions are off - that should be noted\". The SNP-confirmed matrix stays as produced. The K10 skew is to be noted in the manuscript. | Erika | Step 8 |"),
+    (3, "| 2026-12-19 | Scope of later work: one uniform assembly for all libraries; per-sample MAGs first (co-assembly only later, kept separate); contig-level resistance, mobile element, virulence and toxin genes; Kraken2 pathogen hits need contig or MAG confirmation; Procrustes taxonomy vs resistome comparison dropped; one dense paper. Nothing run yet. | Erika | |"),
+    (2, "| 2026-12-21 | **Host removal switched to a minimum alignment score of 60** (final-pipeline commit `5515cd2`), justified on the ZymoBIOMICS control: with no minimum it lost 31% of its pairs, 99% of them bacterial; at 60 it loses 0.13%. Keep the old-rule outputs for an old vs new comparison per sample. | Erika | Step 5, Side C |"),
+    (3, "| 2026-12-21 | New work runs on the `one_sc_default` allocation (`sla-prio` partition) instead of `open` (final-pipeline commit `0409ede`). | Erika | Step 0 |"),
+    (4, "| 2026-12-22 | Depth test approved, on **all 24 farms at once** (\"i cannot draw conclusions on a single farm\"), with a matched-depth arm, a common-depth arm and a per-farm GC check. | Erika | Side D |"),
+]
 md("""
 ## Decision log
 
 | Date | Decision | By | Where |
 |---|---|---|---|
-| 2026-12-15 | `holstein.fa` (2023 host genome) is unrecoverable; ARS-UCD1.2 (GCF_002263795.1) is the documented substitute. | Erika | Step 5 |
-| 2026-12-16 | Final resistome: AMR++ v4 / MEGARes 4.00, SNP-confirmed counts, gene fraction 0.8. Report K9 and K10 first; decontam (K9 only) only if the controls call for it; no Zymo-based or SNP-gene deletion. | Erika | Steps 7, 8 |
-| 2026-12-16 | Trimmomatic (AMR++ v2 settings) rejected after MultiQC review: adapter content not cleaned. Try fastp. | Erika | Side A |
-| 2026-12-18 | **Read QC approved: fastp 1.4.0 on raw reads.** Nextera adapter removed to below 0.1% in every file (Trimmomatic left 1.2% to 2.3%); fastp loses 0.16 to 0.34 percentage points more pairs. Sign-off fingerprint `8c0da9bb92f7`. | Erika | Step 4, Side A |
-| 2026-12-18 | Clean final pipeline with only the paper's steps (branch `final-pipeline`); side work stays in this notebook and on other branches. | Erika | Step 0 |
-| 2026-12-18 | Host removal: **keep the current rule (discard a pair on any BWA match) in the final run**, and test a stricter rule (provisional alignment score 60) in parallel. The alignment check showed most removed reads are short chance matches, not cattle DNA. | Erika | Step 5, Sides B and C |
-| 2026-12-18 | Every command given for Roar uses absolute paths. | Erika | Step 0 |
-| 2026-12-18 | This notebook lives in GitHub (branch `lab-notebook`) and is updated in place, one commit per change. | Erika | |
+""" + "\n".join(r for lv, r in DECISIONS if L >= lv))
+
+if L >= 4:
+    md("""
+## Open questions
+
+| Raised | Question | Where |
+|---|---|---|
+| 2026-12-21 | Resistome counts rose faster than depth under the stricter host rule (+77% counts on +59% pairs). Depth and the 0.8 gene-fraction threshold, or the rescued reads themselves? | Side D (running) |
+| 2026-12-22 | MLS23S: one C. difficile 23S rRNA reference, confirmed at a single position, carries about half of all farm counts. Natural 23S sequence from other bacteria, or resistance? Not verified on the final matrix; handling is Erika's call. | Side E |
+| 2026-12-21 | No decontam was decided when K9 had 1 count; under the stricter rule it has 14 (Step 8). Reasoning unchanged, but Erika has not re-confirmed. | Step 8 |
+| 2026-12-19 | Bracken threshold 0 (minimum reads per species) is carried over from 2023 and not re-decided. | Step 6 |
 """)
 
 # ================================================================== step 0
@@ -156,7 +188,7 @@ code(f"""
 │   ├── Snakefile             # entry point
 │   ├── rules/                # reads, qc, host, taxonomy, resistome, summary (.smk)
 │   ├── envs/                 # one conda YAML per tool
-│   ├── scripts/              # reads_per_step.py, controls_report.R
+│   ├── scripts/              # split_host.awk, reads_per_step.py, controls_report.R
 │   └── resources/adapters_truseq_nextera.fa
 └── profiles/roar/            # SLURM profile + submit.sbatch
 
@@ -164,7 +196,7 @@ code(f"""
 ├── 00_raw/            # FASTQ from SRA
 ├── 01_trimmed/        # fastp JSON and HTML (trimmed reads are temporary)
 ├── 02_qc/             # FastQC, multiqc_pretrim.html, multiqc_posttrim.html, sign-off
-├── 03_host_removed/   # non-host reads, idxstats, pairs kept
+├── 03_host_removed/   # non-host reads, host_stats.tsv (pairs removed, best-score bins)
 ├── 04_taxonomy/       # Kraken2, Bracken, bracken.biom
 ├── 05_resistome/      # AMR++ v4 matrices
 ├── 06_summary/        # reads_per_step.tsv, controls_report.md
@@ -198,7 +230,7 @@ for env in ["sra", "fastp", "qc", "host", "kraken", "amrplusplus", "r"]:
     md(f"### {env}.yaml")
     code(f(f"workflow/envs/{env}.yaml"))
 
-md("### SLURM profile (`profiles/roar/config.yaml`)")
+md("### SLURM profile (`profiles/roar/config.yaml`)\n\nJobs run on the `one_sc_default` allocation, partition `sla-prio` (Erika's choice, 2026-12-21; shared allocation of 120 CPUs and 960 GB).")
 code(f("profiles/roar/config.yaml"))
 md("### submit.sbatch\n\nRuns Snakemake itself as a small, long job; it submits every rule as its own SLURM job. Works from any folder.")
 code(f("profiles/roar/submit.sbatch"))
@@ -208,7 +240,9 @@ code(f"""
 # Update the clone
 git -C {FP_DIR} pull
 
-# Dry run: lists every job, runs nothing (Snakemake runs from the repository root)
+# Dry run: lists every job, runs nothing (Snakemake runs from the repository root).
+# In an interactive shell put Miniforge first on PATH, or Roar's old conda 4.11 answers instead.
+export PATH=/storage/work/evk5387/miniforge3/bin:$PATH
 source /storage/work/evk5387/miniforge3/etc/profile.d/conda.sh && conda activate smk9
 cd {FP_DIR} && snakemake --profile {FP_DIR}/profiles/roar -n
 
@@ -404,7 +438,9 @@ code(rule("workflow/rules/qc.smk", "qc_gate"))
 md("""
 # Step 5 - Host Removal
 
-Trimmed pairs are aligned to the cattle genome ARS-UCD1.2 (RefSeq GCF_002263795.1) with BWA-MEM, and a pair is kept only if neither mate aligns (`samtools view -f 12`). ARS-UCD1.2 replaces the 2023 file `holstein.fa`, whose assembly was never recorded and which cannot be recovered (decision 2026-12-15). The genome is downloaded by the pipeline and checked against NCBI's MD5.
+Trimmed pairs are aligned to the cattle genome ARS-UCD1.2 (RefSeq GCF_002263795.1) with BWA-MEM, and **a pair is discarded only when the best alignment score of either mate is 60 or more** (BWA scores +1 per matching base and -4 per mismatch, so roughly 60 matching bases). ARS-UCD1.2 replaces the 2023 file `holstein.fa`, whose assembly was never recorded and which cannot be recovered (decision 2026-12-15). The genome is downloaded by the pipeline and checked against NCBI's MD5.
+
+**Why a minimum score (decision 2026-12-21).** The first final run used the AMR++ v2 rule, which discards a pair on *any* BWA match. That removed 26% to 43% of each farm library and 31% of the ZymoBIOMICS control, which contains no cattle DNA; 99% of the control's removed reads classify as bacteria, and the removed reads align over about 21 bp (side analyses B and C). With a minimum of 60, the control loses 0.13%, farms lose 0.04% to 2.73%, and K9 still loses 17.5%, consistent with the real cattle DNA seen in it.
 
 Input:
 - Trimmed pairs from Step 2
@@ -413,9 +449,9 @@ Input:
 
 Output:
 - `results/03_host_removed/{sample}_R{1,2}.fastq.gz` (non-host pairs)
-- `results/03_host_removed/{sample}.idxstats.tsv` and `{sample}.pairs_kept.txt`
+- `results/03_host_removed/{sample}.host_stats.tsv` (pairs in, pairs removed, the cutoff, pairs per best-score bin of 10)
 
-**Known issue (2026-12-18).** This rule, the same one AMR++ v2 used in 2023, discards a pair on *any* BWA match. It removes about 26% to 55% of reads, and side analysis B shows most of those are short chance matches (mean aligned length 21 bp), not cattle DNA. **Decision (Erika, 2026-12-18): keep the rule as is in the final run, and test a stricter rule in parallel (side analysis C).** If the test changes the results, the rule will be revisited before the paper.
+*To change the cutoff: `host.min_alignment_score` in `config/config.yaml`. Host removal and everything after it rerun.*
 """)
 md("### config.yaml: host section")
 code(yaml_block("config/config.yaml", "host"))
@@ -423,11 +459,61 @@ md("### Snakemake rules (`rules/host.smk`)")
 code(rule("workflow/rules/host.smk", "download_host_genome"))
 code(rule("workflow/rules/host.smk", "bwa_index_host"))
 code(rule("workflow/rules/host.smk", "remove_host"))
-md("""
-### Results: PENDING (final run, controller job 58846705)
+md("### split_host.awk")
+code(f("workflow/scripts/split_host.awk"))
+if L >= 3:
+    md("""
+### Results (final rerun with the stricter rule, job 58903995, 163/163 steps, 6 h 06 min, finished 2026-12-21)
 
-*To add: pairs in, pairs kept and % removed per library, from `06_summary/reads_per_step.tsv`.*
+Per library, read pairs kept after host removal and SNP-confirmed resistome counts under the old (any match, run of 2026-12-18) and the new rule (score 60 or more). The old-rule outputs are kept on Roar at `/scratch/evk5387/kenya-amr-final/results_anymatch_2026-12-18/`.
 """)
+    code("""
+# RUN HERE
+hr = pd.read_csv(BASE / "data" / "host_rule_per_sample.tsv", sep="\\t")
+hr["depth_gain"] = hr.kept_new / hr.kept_old
+hr["amr_gain"] = hr.amr_new / hr.amr_old
+farms_hr = hr[hr.role == "farm"]
+print(f"Farms: removed {farms_hr.pct_removed_old.min():.2f} to {farms_hr.pct_removed_old.max():.2f}% (median {farms_hr.pct_removed_old.median():.2f}) "
+      f"under the old rule, {farms_hr.pct_removed_new.min():.2f} to {farms_hr.pct_removed_new.max():.2f}% (median {farms_hr.pct_removed_new.median():.2f}) now")
+print(f"Depth gain {farms_hr.depth_gain.min():.2f}x to {farms_hr.depth_gain.max():.2f}x (median {farms_hr.depth_gain.median():.2f}x); "
+      f"total {farms_hr.kept_old.sum()/1e6:.1f} M to {farms_hr.kept_new.sum()/1e6:.1f} M pairs (+{100*(farms_hr.kept_new.sum()/farms_hr.kept_old.sum()-1):.1f}%)")
+print(f"Resistome counts +{100*(farms_hr.amr_new.sum()/farms_hr.amr_old.sum()-1):.1f}% across farms; per farm {farms_hr.amr_gain.min():.2f}x to {farms_hr.amr_gain.max():.2f}x")
+show = hr.assign(kept_old=(hr.kept_old/1e6).round(2), kept_new=(hr.kept_new/1e6).round(2))
+show = show[["sample", "role", "kept_old", "kept_new", "pct_removed_old", "pct_removed_new", "amr_old", "amr_new", "depth_gain", "amr_gain"]]
+show.columns = ["Library", "Role", "Kept, old (M pairs)", "Kept, new (M pairs)", "% removed, old", "% removed, new",
+                "AMR counts, old", "AMR counts, new", "Depth gain", "Count gain"]
+show.style.hide(axis="index").format(precision=2).format("{:,}", subset=["AMR counts, old", "AMR counts, new"])
+""", run=True)
+    md("#### Figure 5. Old vs new host rule: share removed, and resistome counts against depth")
+    code("""
+# RUN HERE
+fig, (b1, b2) = plt.subplots(1, 2, figsize=(12, 4.2), constrained_layout=True, gridspec_kw={"width_ratios": [1.6, 1]})
+order_hr = sorted(hr["sample"], key=lambda s: int(s[1:]))
+h = hr.set_index("sample").loc[order_hr]
+xx = np.arange(len(order_hr))
+c_old, c_new = cm.viridis(0.2), cm.viridis(0.75)
+b1.bar(xx - 0.2, h.pct_removed_old, 0.4, color=c_old, label="Any match (old)")
+b1.bar(xx + 0.2, h.pct_removed_new, 0.4, color=c_new, label="Score 60 or more (new)")
+b1.set_xticks(xx); b1.set_xticklabels(order_hr, rotation=90)
+b1.set(ylabel="% of trimmed pairs removed as cattle", title="Host removal by library")
+b1.legend(frameon=False, fontsize=8)
+f_ = h[h.role == "farm"]
+b2.scatter(f_.depth_gain, f_.amr_gain, s=30, color=cm.viridis(0.45), edgecolor="white", lw=0.5, zorder=3)
+lim = (1.25, 2.1)
+b2.plot(lim, lim, color="0.5", ls="--", lw=0.8)
+b2.text(2.05, 2.0, "counts = depth", ha="right", va="top", fontsize=8, color="0.4")
+for s_, r_ in f_.iterrows():
+    if r_.amr_gain > 1.85 or r_.amr_gain < 1.37:
+        b2.annotate(s_, (r_.depth_gain, r_.amr_gain), xytext=(4, 2), textcoords="offset points", fontsize=8)
+b2.set(xlim=lim, ylim=lim, xlabel="Depth gain (new / old pairs)", ylabel="Resistome count gain (new / old)",
+       title="Farms: counts vs depth")
+fig.savefig("figures/fig5_host_rule_old_new.png", dpi=300, facecolor="white")
+plt.show()
+""", run=True)
+    md("""
+Composition barely moves between the rules (genus Bray-Curtis 0.012 to 0.075 per farm, side C), but every farm gains 36% to 76% more reads. Resistome counts rose faster than depth in most farms (+77% counts on +59% pairs overall). Whether that is depth acting through the 0.8 gene-fraction threshold or genes carried by the rescued reads is the question of side analysis D; **no claim should rest on absolute counts until it is answered.**
+""")
+
 
 # ================================================================== step 6
 md("""
@@ -450,7 +536,16 @@ code(yaml_block("config/config.yaml", "kraken2") + "\n" + yaml_block("config/con
 md("### Snakemake rules (`rules/taxonomy.smk`)")
 for r_ in ["kraken2", "bracken", "kraken_biom"]:
     code(rule("workflow/rules/taxonomy.smk", r_))
-md("### Results: PENDING (final run)")
+if L >= 3:
+    md("""
+### Results (stricter-rule run)
+
+- Kraken2 classifies few farm reads against the 2023 Standard database: median 12.18% of kept pairs (13.20% under the old rule). Under the old rule the farm range was 9.2% to 50.3%, with K6, K15 and K28 the highest. K10 99.5%. Worth a sentence in the methods; also an argument for the planned assembly work.
+- The reads rescued by the stricter rule are mostly unclassified (about 13% classify), so they add little to the classified profile; what does classify shifts towards AT-rich taxa (side C).
+- K10 composition: Step 8.
+""")
+else:
+    md("### Results: PENDING (final run)")
 
 # ================================================================== step 7
 md("""
@@ -474,7 +569,16 @@ md("### Snakemake rules (`rules/resistome.smk`)")
 code(header("workflow/rules/resistome.smk"))
 code(rule("workflow/rules/resistome.smk", "get_amrplusplus"))
 code(rule("workflow/rules/resistome.smk", "amrplusplus"))
-md("### Results: PENDING (final run)")
+if L >= 3:
+    md("""
+### Results (stricter-rule run)
+
+- SNP-confirmed resistome counts per farm: 1,331 (K1) to 297,140 (K6), median 16,896, scaling with depth (table in Step 5).
+- K9: 14 counts; K10: 2,081,930 counts (Step 8).
+- **Open (side E):** one MLS23S reference, a C. difficile 23S rRNA gene confirmed at a single position, carried 50.9% of farm counts in the old-rule matrix. Not yet checked in this matrix. It affects every resistome figure and diversity measure.
+""")
+else:
+    md("### Results: PENDING (final run)")
 
 # ================================================================== step 8
 md("""
@@ -483,7 +587,7 @@ md("""
 Two descriptive summaries. `reads_per_step.py` counts read pairs left after trimming, host removal, Kraken2 classification and the resistome, per library. `controls_report.R` lists the gene groups and species in K9 (negative) and K10 (ZymoBIOMICS), and what decontam (prevalence method, threshold 0.5, K9 as the only negative) **would** flag. Nothing is removed from the farm counts; whether decontam is applied is decided after the controls are reviewed (decision 2026-12-16).
 
 Input:
-- fastp JSON, pairs-kept files, Kraken2 reports, the SNP-confirmed matrix, Bracken files for K9 and K10
+- fastp JSON, host_stats files, Kraken2 reports, the SNP-confirmed matrix, Bracken files for K9 and K10
 - `controls` section of `config/config.yaml`
 
 Output:
@@ -499,7 +603,51 @@ md("### reads_per_step.py")
 code(f("workflow/scripts/reads_per_step.py"))
 md("### controls_report.R")
 code(f("workflow/scripts/controls_report.R"))
-md("""
+if L >= 3:
+    md("""
+### Results
+
+**Reads per step (farms).** Trimming kept 97.5% to 98.2% of pairs (K9 96.0%). Host removal now takes 0.04% to 2.73% (Step 5). Kraken2 classifies a median of 12.18% of what remains (Step 6).
+
+**Read QC on the full run.** FastQC finds no Nextera adapter curve after trimming; poly-G gone; poly-A at most 0.56%; Q30 after filtering 93.5% to 95.4% (median 95.0%); mean read length 130.7 to 142.6 bp; fastp duplication 16.5% to 28.5% (K10 76% by FastQC, expected for a mock community). The sign-off fingerprint matched. The trimming sign-off holds.
+
+**K9, negative control.** 14 counts in 3 gene groups: QACG 9, MERD 3, MDTI 2. All three occur in farms and together carry 0.1% of all farm counts; K9 is 0.08% of a median farm (16,896). QACG is in all 24 farms, so prevalence-based decontam would not flag it. Under the old rule K9 had 1 count (MERD), with 1.84x fewer reads. Its Bracken profile is low-level carryover of the Zymo organisms plus skin or reagent taxa (Cutibacterium acnes 4.8% in the old-rule run).
+
+**Decision (Erika, 2026-12-19): no decontam.** Taken on the old-rule numbers; the reasoning is the same at 14 counts.
+
+**K10, ZymoBIOMICS positive control.** 99.5% of pairs classified; all 8 bacterial members recovered, 98.2% of classified reads. The two yeasts are missing because the Kraken2 Standard database holds no fungi. Resistome 2,081,930 counts. Composition is skewed with GC (below). **To note in the manuscript.**
+""")
+    code("""
+# RUN HERE
+z = pd.read_csv(BASE / "data" / "k10_zymo_bracken_by_rule.tsv", sep="\\t")
+z["obs_exp_new"] = z.pct_new_rule / 12.5          # 8 bacteria at an even 12.5% of the bacterial genomic DNA
+z["obs_exp_old"] = z.pct_old_rule / 12.5
+zs = z.sort_values("gc_pct", ascending=False)[["species", "gc_pct", "pct_old_rule", "pct_new_rule", "obs_exp_new"]]
+zs.columns = ["Species", "GC %", "% old rule (Bracken)", "% new rule (Bracken)", "Observed / expected, new"]
+zs.style.hide(axis="index").format(precision=2)
+""", run=True)
+    md("#### Figure 6. K10: observed over expected abundance against genome GC, both host rules")
+    code("""
+# RUN HERE
+fig, ax = plt.subplots(figsize=(6.2, 4.2), constrained_layout=True)
+ax.axhline(1, color="0.5", ls="--", lw=0.8)
+for col, lab, c in [("obs_exp_old", "Any match (old)", cm.viridis(0.2)), ("obs_exp_new", "Score 60 or more (new)", cm.viridis(0.75))]:
+    ax.scatter(z.gc_pct, z[col], s=40, color=c, label=lab, edgecolor="white", lw=0.5, zorder=3)
+for _, r_ in z.iterrows():
+    ax.annotate(r_.species.split()[0][0] + ". " + r_.species.split()[1], (r_.gc_pct, r_.obs_exp_new),
+                xytext=(5, -3), textcoords="offset points", fontsize=7.5, style="italic")
+ax.set_yscale("log"); ax.set_yticks([0.5, 1, 2, 3]); ax.set_yticklabels(["0.5", "1", "2", "3"])
+ax.yaxis.set_minor_formatter(plt.NullFormatter())
+ax.set(xlabel="Genome GC (%)", ylabel="Observed / expected (Bracken)", xlim=(30, 72))
+ax.legend(frameon=False, fontsize=8, loc="upper left")
+fig.savefig("figures/fig6_k10_zymo_gc.png", dpi=300, facecolor="white")
+plt.show()
+""", run=True)
+    md("""
+Values are Bracken `fraction_total_reads`; the eight members are 98.3% (old) and 98.2% (new) of classified reads. Expected is an even share of the eight bacteria (12.5% each of their genomic DNA). High-GC Pseudomonas is over-represented and the low-GC Gram-positives under-represented, with L. fermentum the exception. The stricter rule reduces the skew (distance from an even 12.5% each, computed on unrounded Bracken values: 0.317 to 0.266; Bray-Curtis between the rules 0.055) but does not remove it, so the residual skew comes from library preparation, not the pipeline. Descriptive only, not tested.
+""")
+else:
+    md("""
 ### Results: PENDING (final run)
 
 *7a. Controls first: genes and species in K9; K10 against the ZymoBIOMICS standard; what decontam would flag. 7b. Decision on decontam. 7c. Reads kept per step.*
@@ -863,8 +1011,8 @@ md(f"""
 
 *Not part of the final pipeline. Code: `host-removal-test` branch, commit `{CH}`, cloned at `/storage/group/evk5387/default/kenya-amr-hosttest`; results in `/scratch/evk5387/kenya-amr-hosttest/results`. Submitted 2026-12-18 (Slurm controller job 58847612).*
 
-- **Current rule** (final pipeline): discard a pair if BWA reports any match to the cattle genome.
-- **Stricter rule**: discard it only if the better mate reaches a minimum BWA alignment score (+1 per matching base, -4 per mismatch). **Provisional cutoff 60**, to be set from the score table.
+- **Current rule** (final pipeline until 2026-12-21, AMR++ v2): discard a pair if BWA reports any match to the cattle genome.
+- **Stricter rule**: discard it only if the better mate reaches a minimum BWA alignment score (+1 per matching base, -4 per mismatch). Cutoff 60{' (provisional when the test was set up)' if L >= 2 else ', provisional, to be set from the score table'}.
 
 Every trimmed pair is aligned once, labelled with its best cattle score, and classified once with Kraken2, so both rules are compared on the same reads without realigning. Changing the cutoff reruns only the summary. The test does not rerun AMR++.
 
@@ -888,10 +1036,109 @@ md("### summary.py")
 code(f("workflow/scripts/summary.py", HOSTT))
 md("### submit.sbatch (test branch)")
 code(f("profiles/roar/submit.sbatch", HOSTT))
-md("""
+if L >= 2:
+    md("""
+### Results (job 58868328, finished 2026-12-19)
+
+The first submission (job 58847612) stopped when the conda environment folder it shared with the replication branch was corrupted (stale file handle). It was resubmitted with its own conda folder as job 58868328 and finished. Summary files: `/scratch/evk5387/kenya-amr-hosttest/results/summary/`.
+
+- **Score distribution.** 34% to 43% of farm pairs had a best cattle score of 10 to 29, the chance-match range. Pairs above 60 are rare in farms.
+- **Pairs kept.** The current rule keeps 57% to 74% of farm pairs; the stricter rule (score 60 or more) keeps 97.3% to 99.96%.
+- **K10 (no cattle DNA).** The current rule discards 31% of its pairs, 99% of which Kraken2 classifies as bacteria; the stricter rule discards 0.13%.
+- **K9.** Still loses 17.5% under the stricter rule: real cattle DNA, as side analysis B found.
+- **Composition.** Genus Bray-Curtis between the two kept profiles is 0.012 to 0.075 per farm.
+- **What is rescued in farms.** Only about 13% of the rescued pairs classify (43.9 M of 331.5 M). The classified part is microbial and shifts towards lower-GC taxa (tables below).
+""")
+    md("#### K10 species shares by rule (raw Kraken2 reads, side test)")
+    code("""
+# RUN HERE
+kz = pd.read_csv(BASE / "data" / "k10_zymo_kraken2_by_rule_sidetest.tsv", sep="\\t").sort_values("gc_pct", ascending=False)
+kz.columns = ["Species", "GC %", "% current rule", "% stricter rule", "Reads gained (%)"]
+kz.style.hide(axis="index").format(precision=1)
+""", run=True)
+    md("#### Rescued farm reads: genera over- and under-represented against reads kept by both rules")
+    code("""
+# RUN HERE
+ge = pd.read_csv(BASE / "data" / "rescued_reads_genus_enrichment.tsv", sep="\\t").sort_values("gc_pct")
+fig, ax = plt.subplots(figsize=(6.4, 4.2), constrained_layout=True)
+sc = ax.scatter(ge.gc_pct, ge.ratio, s=20 + 6 * ge.pct_of_kept, c=ge.gc_pct, cmap="viridis", edgecolor="white", lw=0.5, zorder=3)
+ax.axhline(1, color="0.5", ls="--", lw=0.8)
+nudge = {"Jeotgalibaca": (5, 4), "Jeotgalicoccus": (-6, -10), "Acinetobacter": (2, -12), "Bacteroides": (6, 4)}
+for _, r_ in ge.iterrows():
+    dx, dy = nudge.get(r_.genus, (5, 2))
+    ax.annotate(r_.genus, (r_.gc_pct, r_.ratio), xytext=(dx, dy), textcoords="offset points", fontsize=7.5, style="italic",
+                ha="right" if dx < 0 else "left")
+ax.set_yscale("log"); ax.set_yticks([0.5, 1, 2]); ax.set_yticklabels(["0.5", "1", "2"])
+ax.yaxis.set_minor_formatter(plt.NullFormatter())
+ax.set(xlabel="Genome GC (%, typical for the genus)", ylabel="Share of rescued / share of kept reads",
+       title="Reads rescued by the stricter rule (classified part)")
+ax.text(0.99, 0.97, "Point size: share of kept reads", transform=ax.transAxes, ha="right", va="top", fontsize=7.5, color="0.4")
+fig.savefig("figures/figC_rescued_genera_gc.png", dpi=300, facecolor="white")
+plt.show()
+ge.rename(columns={"genus": "Genus", "gc_pct": "GC %", "pct_of_rescued": "% of rescued", "pct_of_kept": "% of kept", "ratio": "Ratio"}).style.hide(axis="index").format(precision=2)
+""", run=True)
+    md("""
+At phylum level, Bacillota are 31.50% of the classified rescued reads against 20.60% of kept reads, and Actinomycetota 37.73% against 53.71%. So the old rule inflated Corynebacterium and the Actinomycetota share. GC content is the correlate; the mechanism (why short chance matches to cattle favour AT-rich reads) is unknown and was not tested.
+
+**Decision (Erika, 2026-12-21): switch the final pipeline to the stricter rule, score 60 or more** (commit 5515cd2 on `final-pipeline`), anchored on the K10 evaluation. Old outputs kept for comparison. Results of the rerun: Step 5.
+""")
+else:
+    md("""
 ### Results: PENDING (controller job 58847612)
 
 *To add: discarded pairs by score (to set the cutoff); pairs kept by each rule per library; what the extra reads kept by the stricter rule are (phylum, genus); Bray-Curtis between the two kept profiles; then a decision on whether the final pipeline's host rule changes.*
+""")
+
+if L >= 4:
+    # ============================================================== side D
+    md(f"""
+# Side Analysis D - Depth Test: Depth or Reads Behind the Higher Counts?
+
+*Not part of the final pipeline. Code: `depth-test` branch, commit `{CD}`, cloned at `/storage/group/evk5387/default/kenya-amr-depthtest`; results in `/scratch/evk5387/kenya-amr-depthtest/results`. Approved by Erika 2026-12-22 for all 24 farms at once ("i cannot draw conclusions on a single farm"). Submitted 2026-12-22 about 11:01 AM ET, Slurm controller job 58940932, on `one_sc_default`.*
+
+With the stricter host rule, farms gained 1.36x to 1.76x read pairs but 1.34x to 2.01x resistome counts (+77% counts on +59% pairs). Either the rescued reads carry resistance genes at a higher rate, or the 0.8 gene-fraction threshold lets more genes qualify once coverage is deeper.
+
+- **Arm A, matched depth.** Each library's stricter-rule reads are subsampled (seqtk, seed 42) back to the depth the old rule left it. Counts near the old-rule counts mean depth explains the rise; clearly above mean the rescued reads carry genes.
+- **Arm B, common depth.** Every library subsampled to 1,900,000 pairs (just under K1, the shallowest farm), to see whether uneven depth distorts comparisons between farms.
+
+Both arms are scored in one AMR++ v4 run at gene fraction 0.8. K9 is included; K10 is left out (99 M pairs, answers neither question).
+
+Input:
+- `{FP_RES}/03_host_removed/` (stricter-rule reads from the final rerun)
+- `config/depths.tsv`: per library, new and old pairs and counts (from Step 5)
+
+Output (`results/summary/`):
+- `counts_by_depth.tsv`: counts per library and arm, `obs_over_old`, `obs_over_proportional`
+- `subsampled_pairs.tsv`: pairs actually drawn, checked against the target
+""")
+    md("### README.md (depth-test)")
+    code(f("README.md", DEPTH))
+    md("### config.yaml (depth-test)")
+    code(f("config/config.yaml", DEPTH))
+    md("### depths.tsv (first rows)")
+    code("\n".join(f("config/depths.tsv", DEPTH).splitlines()[:6]) + "\n...")
+    md("### Snakefile (depth-test)")
+    code(f("workflow/Snakefile", DEPTH))
+    md("### depth_summary.py")
+    code(f("workflow/scripts/depth_summary.py", DEPTH))
+    md("""
+### Results: PENDING (controller job 58940932)
+
+*To add: arm A `obs_over_old` per farm; arm B counts and richness at common depth; then whether any absolute-count claim can stand. A per-farm GC check (command given to Erika 2026-12-22) is also pending.*
+""")
+
+    # ============================================================== side E
+    md("""
+# Side Analysis E - MLS23S: One Reference Dominates the Counts (OPEN)
+
+*Found 2026-12-22. Not resolved, nothing changed in the pipeline. Record: `00.Claude-Work-Records/13_mls23s_check_2026-12-22.md`.*
+
+- In the old-rule SNP-confirmed matrix (2026-12-18), one MEGARes reference, **MEG_3988**, a *Clostridioides difficile* 23S rRNA gene confirmed by a single SNP rule (Nuc:C658T), carries **50.9% of all farm counts**. The MLS23S group as a whole is 51.1% pooled, per-farm median 77.5%.
+- The figures circulated elsewhere (41% pooled, median 65% per farm) probably come from the new (stricter-rule) matrix. **Unverified**: the new matrix has not been checked.
+- Bracken puts *C. difficile* at 0.179% of farm reads, about 30x too few to supply those counts. The likely source is 23S rRNA reads from many taxa matching a conserved region, with the SNP check passing at one position, so the counts may reflect natural 23S sequence rather than acquired resistance. **Inference, not tested.**
+- It affects every resistome figure, diversity measure, and side analysis D.
+
+Handling is Erika's call. The standing decision is no SNP-gene deletion (2026-12-16); four options are listed in record 13.
 """)
 
 # ================================================================== end
@@ -900,7 +1147,7 @@ md("""
 
 - Every rule writes one log to `results/logs/`. Keep them with the results.
 - After the final run, record the exact environments: `conda list -p <env>` for each folder in `/storage/group/evk5387/default/kenya-amr-2026/conda-envs`.
-- This notebook is rebuilt by `build_notebook.py` (same branch) from the three code branches, so the code shown always matches a commit. Each update is one commit on `lab-notebook` with a message saying what changed.
+- This notebook is rebuilt by `build_notebook.py` (same branch) from the code branches, so the code shown always matches a commit. Each update is one commit on `lab-notebook` with a message saying what changed.
 """)
 
 nb = nbf.v4.new_notebook()
