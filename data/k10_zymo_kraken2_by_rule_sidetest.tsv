@@ -1,0 +1,9 @@
+species	gc_pct	pct_current_rule	pct_stricter_rule	reads_gained_pct
+Pseudomonas aeruginosa	66.6	28.3	24.4	24
+Bacillus subtilis group	43.9	15.5	17.7	64
+Limosilactobacillus fermentum	52.8	15.8	15.4	40
+Salmonella enterica	52.2	16.2	14.8	32
+Enterococcus faecalis	37.5	11.6	13.5	68
+Staphylococcus aureus	32.9	6.8	8.2	73
+Escherichia coli	50.8	4.1	4.1	44
+Listeria monocytogenes	38.0	1.7	1.9	60
