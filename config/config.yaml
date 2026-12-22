@@ -1,16 +1,22 @@
-# Does the resistome count rise faster than depth because of the gene-fraction threshold?
-# One library, subsampled from the final run's host-removed reads, every depth scored the same way.
+# Two questions, one submission, on every farm.
+#
+# A, "matched": each library cut back to the depth the old host rule left it, so the only
+#    thing that changed is depth. If the resistome counts still sit above the old rule's
+#    counts at the same depth, the rescued reads carry the genes. If they fall into line,
+#    depth and the 0.8 gene-fraction threshold explain the rise.
+# B, "common": every library cut to the same depth, to show whether uneven sequencing
+#    depth distorts comparisons between farms.
 
 results_dir: /scratch/evk5387/kenya-amr-depthtest/results
-
-sample: K6
 source_reads: /scratch/evk5387/kenya-amr-final/results/03_host_removed
+depths: config/depths.tsv
 
-# K6 kept 130,250,634 pairs under the stricter rule and 86,079,841 under the old rule.
-# 0.661 puts the stricter-rule reads at exactly the old rule's depth.
-# 1.000 is a control: it must reproduce the final run's 297,140 counts.
-fractions: [0.250, 0.500, 0.661, 0.750, 1.000]
+# K1 is the shallowest farm, at 1,940,501 pairs after the stricter rule.
+common_depth: 1900000
 seed: 42
+
+# K10 is left out on purpose: at 99 million pairs it would add two thirds again to the
+# run for a control that answers neither question. K9 is in because it is nearly free.
 
 amrplusplus:
   repo: https://github.com/Microbial-Ecology-Group/AMRplusplus.git

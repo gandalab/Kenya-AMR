@@ -1,15 +1,14 @@
-"""Counts and gene groups at each depth, with what proportional scaling would predict."""
+"""Per library: counts at the subsampled depth, next to the full-depth and old-rule counts."""
 import csv
 
-pairs = dict(line.split() for line in open(snakemake.input.pairs[0]))
-pairs = {k: int(v) for k, v in pairs.items()}
+pairs = {r["tag"]: r for r in csv.DictReader(open(snakemake.input.pairs), delimiter="\t")}
+depths = {r["sample"]: r for r in csv.DictReader(open(snakemake.input.depths), delimiter="\t")}
 
 
 def column_totals(path):
     rows = list(csv.reader(open(path)))
-    head = rows[0]
     out = {}
-    for i, name in enumerate(head[1:], start=1):
+    for i, name in enumerate(rows[0][1:], start=1):
         tag = name.split("_")[0].split(".")[0]
         vals = [float(r[i] or 0) for r in rows[1:]]
         out[tag] = (sum(vals), sum(1 for v in vals if v > 0))
@@ -19,20 +18,22 @@ def column_totals(path):
 snp = column_totals(snakemake.input.snp)
 allm = column_totals(snakemake.input.all)
 
-full = max(pairs, key=lambda k: pairs[k])
-base_counts, _ = snp[full]
-base_pairs = pairs[full]
-
 with open(snakemake.output[0], "w", newline="") as o:
     w = csv.writer(o, delimiter="\t")
-    w.writerow(["tag", "pairs", "frac_of_full", "snp_counts", "snp_gene_groups",
-                "all_counts", "all_gene_groups", "counts_if_proportional",
-                "observed_over_proportional", "counts_per_million_pairs"])
-    for tag in sorted(pairs, key=lambda k: pairs[k]):
-        n = pairs[tag]
+    w.writerow(["sample", "role", "arm", "pairs", "snp_counts", "snp_gene_groups",
+                "all_counts", "counts_per_million", "new_rule_pairs", "old_rule_pairs",
+                "full_depth_counts", "old_rule_counts", "obs_over_old", "obs_over_proportional"])
+    for tag, p in sorted(pairs.items(), key=lambda kv: (kv[1]["arm"], kv[1]["sample"])):
+        if tag not in snp:
+            continue
+        n = int(p["actual_pairs"])
         c, g = snp[tag]
-        ac, ag = allm[tag]
-        prop = base_counts * n / base_pairs
-        w.writerow([tag, n, round(n / base_pairs, 4), int(c), g, int(ac), ag,
-                    int(prop), round(c / prop, 4) if prop else 0,
-                    round(1e6 * c / n, 2)])
+        ac, _ = allm[tag]
+        d = depths[p["sample"]]
+        full_c, old_c = int(d["new_rule_counts"]), int(d["old_rule_counts"])
+        prop = full_c * n / int(d["new_pairs"])
+        w.writerow([p["sample"], d["role"], p["arm"], n, int(c), g, int(ac),
+                    round(1e6 * c / n, 2) if n else 0, d["new_pairs"], d["old_pairs"],
+                    full_c, old_c,
+                    round(c / old_c, 3) if old_c else "",
+                    round(c / prop, 3) if prop else ""])

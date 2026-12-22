@@ -1,5 +1,5 @@
 executor: slurm
-jobs: 10
+jobs: 12
 use-conda: true
 conda-prefix: /storage/group/evk5387/default/kenya-amr-depthtest-envs
 latency-wait: 60

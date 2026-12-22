@@ -1,78 +1,94 @@
-# Depth test: one library, five depths, the same resistome scoring on each.
+# Side test. Two arms, one AMR++ run, every farm.
 #
-# The stricter host rule left K6 with 1.51x more pairs than the old rule, but its
-# SNP-confirmed resistome counts doubled (147,710 to 297,140). If counts rose only
-# because there are more reads, counts should fall back in proportion when the same
-# reads are subsampled. If the 0.8 gene-fraction threshold is doing it, counts fall
-# faster than depth, because fewer genes reach 80% coverage at lower depth.
+# A "matched": each library subsampled to the depth the old host rule left it.
+# B "common":  every library subsampled to one shared depth.
+#
+# Reads are temp(): they are deleted once AMR++ has scored them.
 
-import os
+import csv
 
 configfile: "config/config.yaml"
 
 R = config["results_dir"].rstrip("/")
-SAMPLE = config["sample"]
 SRC = config["source_reads"].rstrip("/")
 V4 = config["amrplusplus"]
 GF = V4["min_gene_fraction"]
 AMRPP = f"{R}/resources/amrplusplus"
+COMMON = int(config["common_depth"])
 
-# 0.250 -> "d250", so AMR++ reads the depth out of the sample name
-TAGS = {f"{SAMPLE}d{int(round(f * 1000)):03d}": f for f in config["fractions"]}
+with open(config["depths"]) as f:
+    DEPTHS = {r["sample"]: r for r in csv.DictReader(f, delimiter="\t")}
+
+# tag -> (sample, fraction, arm, target pairs). Tags carry no underscore: AMR++ splits on it.
+TAGS = {}
+for s, r in DEPTHS.items():
+    new, old = int(r["new_pairs"]), int(r["old_pairs"])
+    TAGS[f"{s}m"] = (s, min(1.0, old / new), "matched", old)
+    TAGS[f"{s}c"] = (s, min(1.0, COMMON / new), "common", min(COMMON, new))
 
 
 rule all:
     input:
         f"{R}/summary/counts_by_depth.tsv",
+        f"{R}/summary/subsampled_pairs.tsv",
 
 
 rule subsample:
-    """Bernoulli sampling with one seed for both mates, so the pairs stay matched."""
+    """Bernoulli sampling, one seed for both mates, so pairs stay matched and in order."""
     input:
-        r1=f"{SRC}/{SAMPLE}_R1.fastq.gz",
-        r2=f"{SRC}/{SAMPLE}_R2.fastq.gz",
+        r1=f"{SRC}/{{sample}}_R1.fastq.gz",
+        r2=f"{SRC}/{{sample}}_R2.fastq.gz",
     output:
-        r1=f"{R}/reads/{{tag}}_R1.fastq.gz",
-        r2=f"{R}/reads/{{tag}}_R2.fastq.gz",
-        n=f"{R}/reads/{{tag}}.pairs.txt",
+        r1=temp(f"{R}/reads/{{sample}}{{arm}}_R1.fastq.gz"),
+        r2=temp(f"{R}/reads/{{sample}}{{arm}}_R2.fastq.gz"),
+        n=f"{R}/reads/{{sample}}{{arm}}.pairs.txt",
+    wildcard_constraints:
+        sample=r"K\d+",
+        arm=r"[mc]",
     params:
-        frac=lambda w: TAGS[w.tag],
-        seed=config["seed"],
+        frac=lambda w: TAGS[f"{w.sample}{w.arm}"][1],
     threads: 4
     resources:
         mem_mb=8000,
-        runtime=360,
+        runtime=720,
     log:
-        f"{R}/logs/subsample/{{tag}}.log",
+        f"{R}/logs/subsample/{{sample}}{{arm}}.log",
     conda:
         "envs/seqtk.yaml"
     shell:
         """
-        (if [ "{params.frac}" = "1.0" ] || [ "{params.frac}" = "1.000" ]; then
-             ln -sf $(realpath {input.r1}) {output.r1}
-             ln -sf $(realpath {input.r2}) {output.r2}
-         else
-             seqtk sample -s{params.seed} {input.r1} {params.frac} | gzip -1 > {output.r1}
-             seqtk sample -s{params.seed} {input.r2} {params.frac} | gzip -1 > {output.r2}
-         fi
-         echo $(( $(zcat {output.r1} | wc -l) / 4 )) > {output.n}
-         echo $(( $(zcat {output.r2} | wc -l) / 4 )) >> {output.n}) > {log} 2>&1
+        (for m in 1 2; do
+             in=$([ $m = 1 ] && echo {input.r1} || echo {input.r2})
+             out=$([ $m = 1 ] && echo {output.r1} || echo {output.r2})
+             if [ "{params.frac}" = "1.0" ]; then
+                 cp "$in" "$out"
+             else
+                 seqtk sample -s{config[seed]} "$in" {params.frac} | pigz -p {threads} -2 > "$out"
+             fi
+         done
+         echo $(( $(pigz -dc {output.r1} | wc -l) / 4 )) > {output.n}
+         echo $(( $(pigz -dc {output.r2} | wc -l) / 4 )) >> {output.n}) > {log} 2>&1
         """
 
 
 rule check_pairs:
-    """Both mates must have the same number of reads, or the subsample is not paired."""
+    """Mates must match in number, or the subsample is not paired."""
     input:
         expand(f"{R}/reads/{{tag}}.pairs.txt", tag=TAGS),
     output:
-        f"{R}/reads/pairs_ok.txt",
+        f"{R}/summary/subsampled_pairs.tsv",
     run:
-        with open(output[0], "w") as o:
-            for p in input:
+        import os
+        with open(output[0], "w", newline="") as o:
+            w = csv.writer(o, delimiter="\t")
+            w.writerow(["tag", "sample", "arm", "target_pairs", "actual_pairs", "fraction_asked"])
+            for p in sorted(input):
+                tag = os.path.basename(p).split(".")[0]
                 a, b = [int(x) for x in open(p).read().split()]
                 if a != b:
-                    raise ValueError(f"{p}: {a} vs {b} reads, mates do not match")
-                o.write(f"{os.path.basename(p).split('.')[0]}\t{a}\n")
+                    raise ValueError(f"{tag}: {a} vs {b} reads, mates do not match")
+                s, frac, arm, target = TAGS[tag]
+                w.writerow([tag, s, arm, target, a, round(frac, 6)])
 
 
 rule get_amrplusplus:
@@ -99,10 +115,10 @@ rule get_amrplusplus:
 
 
 rule amrplusplus:
-    """One AMR++ run over all depths at once, so they are scored identically and in parallel."""
+    """One run over both arms, so every library is scored identically."""
     input:
         reads=expand(f"{R}/reads/{{tag}}_R{{r}}.fastq.gz", tag=TAGS, r=[1, 2]),
-        ok=rules.check_pairs.output,
+        pairs=rules.check_pairs.output,
         main=rules.get_amrplusplus.output.main,
         snp=rules.get_amrplusplus.output.snp,
     output:
@@ -129,6 +145,8 @@ rule amrplusplus:
         PY=$(command -v python3)
         "$PY" -c "import pysam, Bio, pandas"
         printf "process {{ clusterOptions = '--ntasks=1 --nodes=1 --account={params.account} --partition={params.partition}' }}\n" > {params.cfg}
+        # stay inside the allocation's 120 CPUs and leave room for other users
+        printf "executor {{ queueSize = 20 }}\n" >> {params.cfg}
         printf 'env {{ PYTHON3 = "%s" }}\n' "$PY" >> {params.cfg}
         OUT=$(realpath -m {params.out}); WORK=$(realpath -m {params.work})
         READS=$(realpath {params.reads}); CFG=$(realpath {params.cfg})
@@ -148,6 +166,7 @@ rule summary:
         snp=rules.amrplusplus.output.snp,
         all=rules.amrplusplus.output.all,
         pairs=rules.check_pairs.output,
+        depths=config["depths"],
     output:
         f"{R}/summary/counts_by_depth.tsv",
     log:
