@@ -165,7 +165,7 @@ rule summary:
     input:
         snp=rules.amrplusplus.output.snp,
         all=rules.amrplusplus.output.all,
-        pairs=rules.check_pairs.output,
+        pairs=rules.check_pairs.output[0],
         depths=config["depths"],
     output:
         f"{R}/summary/counts_by_depth.tsv",
