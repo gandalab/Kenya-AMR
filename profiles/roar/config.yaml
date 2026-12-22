@@ -1,7 +1,7 @@
 executor: slurm
-jobs: 12
+jobs: 10
 use-conda: true
-conda-prefix: /storage/group/evk5387/default/kenya-amr-depthtest-envs
+conda-prefix: /storage/group/evk5387/default/kenya-amr-depth10m-envs
 latency-wait: 60
 rerun-incomplete: true
 keep-going: true

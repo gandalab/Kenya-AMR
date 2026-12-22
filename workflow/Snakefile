@@ -1,4 +1,6 @@
-# Side test. Two arms, one AMR++ run, every farm.
+# Side test. One AMR++ run over every subsampled library.
+#
+# Which arms run is set by `arms` in the config.
 #
 # A "matched": each library subsampled to the depth the old host rule left it.
 # B "common":  every library subsampled to one shared depth.
@@ -15,6 +17,7 @@ V4 = config["amrplusplus"]
 GF = V4["min_gene_fraction"]
 AMRPP = f"{R}/resources/amrplusplus"
 COMMON = int(config["common_depth"])
+ARMS = config.get("arms", ["m", "c"])
 
 with open(config["depths"]) as f:
     DEPTHS = {r["sample"]: r for r in csv.DictReader(f, delimiter="\t")}
@@ -23,8 +26,10 @@ with open(config["depths"]) as f:
 TAGS = {}
 for s, r in DEPTHS.items():
     new, old = int(r["new_pairs"]), int(r["old_pairs"])
-    TAGS[f"{s}m"] = (s, min(1.0, old / new), "matched", old)
-    TAGS[f"{s}c"] = (s, min(1.0, COMMON / new), "common", min(COMMON, new))
+    if "m" in ARMS:
+        TAGS[f"{s}m"] = (s, min(1.0, old / new), "matched", old)
+    if "c" in ARMS:
+        TAGS[f"{s}c"] = (s, min(1.0, COMMON / new), "common", min(COMMON, new))
 
 
 rule all:

@@ -1,22 +1,20 @@
-# Two questions, one submission, on every farm.
-#
-# A, "matched": each library cut back to the depth the old host rule left it, so the only
-#    thing that changed is depth. If the resistome counts still sit above the old rule's
-#    counts at the same depth, the rescued reads carry the genes. If they fall into line,
-#    depth and the 0.8 gene-fraction threshold explain the rise.
-# B, "common": every library cut to the same depth, to show whether uneven sequencing
-#    depth distorts comparisons between farms.
+# Deeper tier, common arm only. The matched arm was already answered by job 58940932:
+# at the old rule's own depth the new rule returns a median 0.93 of the old counts over
+# all genes, and 1.14 with MLS23S excluded. This run asks only the farm-comparison
+# question, at a depth where there is something to compare.
 
-results_dir: /scratch/evk5387/kenya-amr-depthtest/results
+results_dir: /scratch/evk5387/kenya-amr-depth10m/results
 source_reads: /scratch/evk5387/kenya-amr-final/results/03_host_removed
-depths: config/depths.tsv
+depths: config/depths_10m.tsv
 
-# K1 is the shallowest farm, at 1,940,501 pairs after the stricter rule.
-common_depth: 1900000
+# 10,000,000 pairs, the deeper tier. The 1.9 M arm of the first depth test left the
+# median farm with 7 gene groups, too few to compare farms by gender or herd size.
+# Only the 17 farms at or above 10 M kept pairs are in config/depths_10m.tsv.
+# Gender and herd size survive this cut; education does not (primary drops to 2 farms,
+# tertiary to 3), so it cannot rescue that panel.
+common_depth: 10000000
 seed: 42
-
-# K10 is left out on purpose: at 99 million pairs it would add two thirds again to the
-# run for a control that answers neither question. K9 is in because it is nearly free.
+arms: [c]
 
 amrplusplus:
   repo: https://github.com/Microbial-Ecology-Group/AMRplusplus.git

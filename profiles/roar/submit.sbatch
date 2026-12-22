@@ -1,6 +1,6 @@
 #!/bin/bash
-# sbatch /storage/group/evk5387/default/kenya-amr-depthtest/profiles/roar/submit.sbatch
-#SBATCH --job-name=kenya-depth
+# sbatch /storage/group/evk5387/default/kenya-amr-depth10m/profiles/roar/submit.sbatch
+#SBATCH --job-name=kenya-depth10m
 #SBATCH --account=one_sc_default
 #SBATCH --partition=sla-prio
 #SBATCH --nodes=1
@@ -8,10 +8,10 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
 #SBATCH --time=48:00:00
-#SBATCH --output=/scratch/evk5387/kenya-amr-depthtest/controller_%j.out
+#SBATCH --output=/scratch/evk5387/kenya-amr-depth10m/controller_%j.out
 
 set -eo pipefail
-cd /storage/group/evk5387/default/kenya-amr-depthtest
+cd /storage/group/evk5387/default/kenya-amr-depth10m
 source /storage/work/evk5387/miniforge3/bin/activate
 conda activate smk9
 export PATH=/storage/work/evk5387/miniforge3/condabin:$PATH
