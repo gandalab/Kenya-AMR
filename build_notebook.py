@@ -1,9 +1,9 @@
 """Build the Kenya AMR lab notebook (Jupyter) from the pipeline repositories plus analysis cells.
 
 Usage: python build_notebook.py <final-pipeline checkout> <snakemake-replication checkout>/workflow \
-                                <host-removal-test checkout> <depth-test checkout> <data dir> <out.ipynb>
+                                <host-removal-test checkout> <depth-test checkout> <depth-test-10m checkout> <data dir> <out.ipynb>
 <data dir> holds trimming_comparison_per_sample.tsv, multiqc/ (the three MultiQC reports) and data/ (result tables).
-NB_LEVEL=1..4 builds the notebook as it stood after each update of 2026-12-22 (default: everything).
+NB_LEVEL=1..6 builds the notebook as it stood after each update of 2026-12-22/23 (default: everything).
 Script and config cells are copied verbatim from the checkouts; only cells starting "# RUN HERE" are executed.
 """
 import os
@@ -15,7 +15,7 @@ from pathlib import Path
 import nbformat as nbf
 from nbclient import NotebookClient
 
-FINAL, REPL, HOSTT, DEPTH, DATA, OUT = (Path(a) for a in sys.argv[1:7])
+FINAL, REPL, HOSTT, DEPTH, DEPTH10, DATA, OUT = (Path(a) for a in sys.argv[1:8])
 L = int(os.environ.get("NB_LEVEL", "99"))   # build stages, so each update is its own commit
 
 
@@ -66,7 +66,7 @@ def yaml_block(rel, key, repo=None):
     return "\n".join(out)
 
 
-CF, CR, CH, CD = commit(FINAL), commit(REPL), commit(HOSTT), commit(DEPTH)
+CF, CR, CH, CD, CD10 = commit(FINAL), commit(REPL), commit(HOSTT), commit(DEPTH), commit(DEPTH10)
 GH = "https://github.com/gandalab/Kenya-AMR"
 FP_DIR = "/storage/group/evk5387/default/kenya-amr-final"
 FP_RES = "/scratch/evk5387/kenya-amr-final/results"
@@ -86,7 +86,7 @@ Principal Investigator: Erika Ganda
 
 Roar Collab runs: Erika Ganda. Pipeline code and this notebook drafted with Claude and reviewed by Erika.
 
-Edited on: December 22nd, 2026
+Edited on: {'December 23rd' if L >= 5 else 'December 22nd'}, 2026
 
 **Purpose: To document, step by step, the final analysis of the Kenya dairy manure shotgun metagenomes (26 libraries: 24 farms, K9 negative extraction control, K10 ZymoBIOMICS positive control), so every number in the paper can be traced to a rule, a setting and a log, and to keep the side analyses that informed each decision in one place.**
 
@@ -104,7 +104,7 @@ def status(lv_res):
     return [t for lv, t in lv_res if L >= lv][-1]
 
 md(f"""
-## Status at a glance (December 22nd, 2026)
+## Status at a glance ({'December 23rd' if L >= 5 else 'December 22nd'}, 2026)
 
 | Step | What | Status |
 |---|---|---|
@@ -121,8 +121,8 @@ md(f"""
 | A | Side: Trimmomatic vs fastp | Done; decided fastp |
 | B | Side: what host removal removes (alignment check) | Done |
 | C | Side: current vs stricter host-removal rule | {status([(1, "PENDING"), (2, "Done (job 58868328); stricter rule adopted 2026-12-21")])} |
-| D | Side: sequencing depth vs resistome counts | {status([(1, "Not started"), (4, "**PENDING** (job 58940932, submitted 2026-12-22)")])} |
-| E | Side: MLS23S (one 23S rRNA reference) | {status([(1, "Not started"), (4, "**OPEN**, not verified on the final matrix")])} |
+| D | Side: sequencing depth vs resistome counts | {status([(1, "Not started"), (4, "**PENDING** (job 58940932, submitted 2026-12-22)"), (5, "Done (jobs 58940932 and 58945713): mostly depth; +14% outside MLS23S")])} |
+| E | Side: MLS23S (one 23S rRNA reference) | {status([(1, "Not started"), (4, "**OPEN**, not verified on the final matrix"), (6, "Verified on the final matrix (41.0% of farm counts); **reporting OPEN**")])} |
 """)
 
 DECISIONS = [
@@ -138,6 +138,7 @@ DECISIONS = [
     (3, "| 2026-12-19 | Scope of later work: one uniform assembly for all libraries; per-sample MAGs first (co-assembly only later, kept separate); contig-level resistance, mobile element, virulence and toxin genes; Kraken2 pathogen hits need contig or MAG confirmation; Procrustes taxonomy vs resistome comparison dropped; one dense paper. Nothing run yet. | Erika | |"),
     (2, "| 2026-12-21 | **Host removal switched to a minimum alignment score of 60** (final-pipeline commit `5515cd2`), justified on the ZymoBIOMICS control: with no minimum it lost 31% of its pairs, 99% of them bacterial; at 60 it loses 0.13%. Keep the old-rule outputs for an old vs new comparison per sample. | Erika | Step 5, Side C |"),
     (3, "| 2026-12-21 | New work runs on the `one_sc_default` allocation (`sla-prio` partition) instead of `open` (final-pipeline commit `0409ede`). | Erika | Step 0 |"),
+    (5, "| 2026-12-22 | Deeper tier at 10 M pairs, 17 farms, common arm only, run separately (submitted by Erika as job 58945713). | Erika | Side D |"),
     (4, "| 2026-12-22 | Depth test approved, on **all 24 farms at once** (\"i cannot draw conclusions on a single farm\"), with a matched-depth arm, a common-depth arm and a per-farm GC check. | Erika | Side D |"),
 ]
 md("""
@@ -148,13 +149,16 @@ md("""
 """ + "\n".join(r for lv, r in DECISIONS if L >= lv))
 
 if L >= 4:
-    md("""
+    QD = '| 2026-12-21 | Resistome counts rose faster than depth under the stricter host rule (+77% counts on +59% pairs). Mostly depth: at matched depth the median ratio is 0.93 (all genes) and 1.14 without MLS23S. No claim on absolute counts without that caveat. | Side D |' if L >= 5 else '| 2026-12-21 | Resistome counts rose faster than depth under the stricter host rule (+77% counts on +59% pairs). Depth and the 0.8 gene-fraction threshold, or the rescued reads themselves? | Side D (running) |'
+    QK = '\n| 2026-12-22 | K26 at 1.9 M pairs: 1,052 raw MLS23S counts, 0 confirmed. Unexplained. | Side D |' if L >= 5 else ''
+    QE = "| 2026-12-22 | MLS23S: one C. difficile 23S rRNA reference (MEG_3988), confirmed at a single position, carries 40.1% of farm counts in the final matrix (MLS23S 41.0%, median 65.0% per farm). Likely 23S rRNA from other organisms (inferred, not tested). **How to report it is Erika's call.** | Side E |" if L >= 6 else "| 2026-12-22 | MLS23S: one C. difficile 23S rRNA reference, confirmed at a single position, carries about half of all farm counts. Natural 23S sequence from other bacteria, or resistance? Not verified on the final matrix; handling is Erika's call. | Side E |"
+    md(f"""
 ## Open questions
 
 | Raised | Question | Where |
 |---|---|---|
-| 2026-12-21 | Resistome counts rose faster than depth under the stricter host rule (+77% counts on +59% pairs). Depth and the 0.8 gene-fraction threshold, or the rescued reads themselves? | Side D (running) |
-| 2026-12-22 | MLS23S: one C. difficile 23S rRNA reference, confirmed at a single position, carries about half of all farm counts. Natural 23S sequence from other bacteria, or resistance? Not verified on the final matrix; handling is Erika's call. | Side E |
+{QD}{QK}
+{QE}
 | 2026-12-21 | No decontam was decided when K9 had 1 count; under the stricter rule it has 14 (Step 8). Reasoning unchanged, but Erika has not re-confirmed. | Step 8 |
 | 2026-12-19 | Bracken threshold 0 (minimum reads per species) is carried over from 2023 and not re-decided. | Step 6 |
 """)
@@ -570,12 +574,12 @@ code(header("workflow/rules/resistome.smk"))
 code(rule("workflow/rules/resistome.smk", "get_amrplusplus"))
 code(rule("workflow/rules/resistome.smk", "amrplusplus"))
 if L >= 3:
-    md("""
+    md(f"""
 ### Results (stricter-rule run)
 
 - SNP-confirmed resistome counts per farm: 1,331 (K1) to 297,140 (K6), median 16,896, scaling with depth (table in Step 5).
 - K9: 14 counts; K10: 2,081,930 counts (Step 8).
-- **Open (side E):** one MLS23S reference, a C. difficile 23S rRNA gene confirmed at a single position, carried 50.9% of farm counts in the old-rule matrix. Not yet checked in this matrix. It affects every resistome figure and diversity measure.
+- **Open (side E):** {'one MLS23S reference (MEG_3988), a C. difficile 23S rRNA gene confirmed at a single position, carries 40.1% of farm counts in this matrix (MLS23S as a group 41.0%, per-farm median 65.0%). How to report it is Erika' + "'" + 's call.' if L >= 6 else 'one MLS23S reference, a C. difficile 23S rRNA gene confirmed at a single position, carried 50.9% of farm counts in the old-rule matrix. Not yet checked in this matrix.'} It affects every resistome figure and diversity measure.
 """)
 else:
     md("### Results: PENDING (final run)")
@@ -1121,25 +1125,123 @@ Output (`results/summary/`):
     code(f("workflow/Snakefile", DEPTH))
     md("### depth_summary.py")
     code(f("workflow/scripts/depth_summary.py", DEPTH))
-    md("""
+    if L >= 5:
+        md(f"""
+### Results (job 58940932)
+
+AMR++ and all subsampling finished; only the summary rule failed (Slurm job 58943827): it passed a rule's whole output, a Namedlist, where `open()` needs one path. Fixed on `depth-test` as `e1fd734` (the rule passes `output[0]`, and a library missing from the matrix is now an error, not a silent skip). The summary was rerun outside Roar on the copied files, so nothing on Roar was rerun. Every farm library is within 0.11% of its target depth; K9 has only 264,831 pairs, so it sits below the 1.9 M common depth.
+
+Files: `data/depth_test_counts_by_depth.tsv` (summary output) and `data/depth_test_detail.tsv` (the same libraries split into MLS23S and everything else, with raw and SNP-confirmed counts).
+""")
+        code("""
+# RUN HERE
+dd = pd.read_csv(BASE / "data" / "depth_test_detail.tsv", sep="\\t")
+mt = dd[dd.arm == "matched"].copy()   # each farm cut back to the depth the old host rule left it
+cm_ = dd[dd.arm == "common"].copy()   # each farm cut to 1.9 M pairs
+for col, lab in [("ratio_all", "all gene groups"), ("ratio_nomls", "MLS23S excluded")]:
+    print(f"Matched depth, {lab}: median {mt[col].median():.2f} of old-rule counts "
+          f"(range {mt[col].min():.2f} to {mt[col].max():.2f}); {(mt[col] > 1).sum()} of {len(mt)} farms above 1.0")
+print(f"Common depth (1.9 M pairs): median {cm_.rich_all.median():.0f} gene groups ({cm_.rich_nomls.median():.0f} without MLS23S, "
+      f"range {cm_.rich_nomls.min()} to {cm_.rich_nomls.max()}); counts without MLS23S median {cm_.conf_nomls.median():.1f} "
+      f"(range {cm_.conf_nomls.min()} to {cm_.conf_nomls.max()})")
+print(f"MLS23S share of SNP-confirmed counts at common depth: median {100 * (cm_.conf_mls / cm_.conf_all).median():.0f}%")
+print(f"MLS23S confirmation rate (confirmed / raw MLS23S counts), libraries with any confirmed: "
+      f"{100 * dd.loc[dd.mls_confirm_rate > 0, 'mls_confirm_rate'].min():.1f}% to {100 * dd.mls_confirm_rate.max():.1f}%")
+t = mt[["sample", "pairs", "old_all", "conf_all", "ratio_all", "old_nomls", "conf_nomls", "ratio_nomls"]].sort_values("ratio_nomls")
+t.columns = ["Farm", "Pairs (old-rule depth)", "Old-rule counts", "Counts, new rule", "Ratio",
+             "Old-rule counts, no MLS23S", "Counts, no MLS23S", "Ratio, no MLS23S"]
+t.style.hide(axis="index").format(precision=2).format("{:,}", subset=["Pairs (old-rule depth)", "Old-rule counts", "Counts, new rule",
+                                                                      "Old-rule counts, no MLS23S", "Counts, no MLS23S"])
+""", run=True)
+        md("#### Figure D. Matched depth: counts from new-rule reads over old-rule counts, per farm")
+        code("""
+# RUN HERE
+fig, ax = plt.subplots(figsize=(10, 4), constrained_layout=True)
+o = mt.sort_values("ratio_nomls")
+xx = np.arange(len(o))
+ax.axhline(1, color="0.5", ls="--", lw=0.8)
+ax.scatter(xx, o.ratio_all, s=34, color=cm.viridis(0.2), label="All gene groups", zorder=3, edgecolor="white", lw=0.5)
+ax.scatter(xx, o.ratio_nomls, s=34, color=cm.viridis(0.75), label="MLS23S excluded", zorder=3, edgecolor="white", lw=0.5)
+ax.set_xticks(xx); ax.set_xticklabels(o["sample"], rotation=90)
+ax.set(ylabel="Counts at old-rule depth / old-rule counts", title="Same depth, different reads (median: all 0.93, MLS23S excluded 1.14)")
+ax.legend(frameon=False, fontsize=8, loc="upper left")
+fig.savefig("figures/figD_depth_matched.png", dpi=300, facecolor="white")
+plt.show()
+""", run=True)
+        md(f"""
+**Reading it.** At the old rule's own depth, the new rule's reads return a median 0.93 of the old counts with every gene group in, and 1.14 with MLS23S left out (up to 1.63, K22). So the +77% at full depth is mostly depth, but not entirely: outside MLS23S the rescued reads add about 14% at the median farm. Both numbers come from the same run; they point opposite ways because MLS23S counts fall while the rest rise. The low point, K8 at 0.12, rests on very few counts (7 against 56 outside MLS23S).
+
+**Common depth is too shallow to compare farms.** At 1.9 M pairs the median farm keeps 8 gene groups (7 without MLS23S), and MLS23S is most of what remains.
+
+**Unexplained: K26 at common depth** has 1,052 raw MLS23S counts and **0** SNP-confirmed, while its matched arm confirms 14,579. SNP confirmation is per read, not all or nothing (6.6% to 53% of raw MLS23S counts are confirmed, depending on the library), so a zero at about 50x coverage of the gene is not expected. No explanation yet; recorded as it is.
+
+### Deeper tier: 10 M pairs, 17 farms (job 58945713)
+
+Because 1.9 M pairs left nothing to compare, a second run subsamples the 17 farms with at least 10 M kept pairs to exactly 10 M (common arm only; branch `depth-test-10m`, commit `{CD10}`, its own results folder, run directory and conda folder). Submitted by Erika 2026-12-22 1:36 PM ET; 22 of 22 steps completed. An accidental duplicate (58945714) was cancelled after 13 seconds.
+""")
+        md("### config.yaml (depth-test-10m)")
+        code(f("config/config.yaml", DEPTH10))
+        code("""
+# RUN HERE
+t10 = pd.read_csv(BASE / "data" / "depth_test_10m.tsv", sep="\\t")
+print(f"{len(t10)} farms; largest deviation from 10 M pairs: {100 * (t10.pairs / 1e7 - 1).abs().max():.2f}%")
+print(f"Median farm at 10 M: {t10.rich_nomls.median():.0f} gene groups without MLS23S (range {t10.rich_nomls.min()} to {t10.rich_nomls.max()}), "
+      f"{t10.rich_all.median():.0f} with it; counts {t10.counts_all.median():,.0f} ({t10.counts_nomls.median():,.0f} without MLS23S)")
+""", run=True)
+        md("""
+How much richness still follows each farm's original sequencing depth, on the same 17 farms (Spearman rho, from the paper-figure analysis of 2026-12-22, not recomputed here):
+
+| Depth | rho, richness vs original depth |
+|---|---|
+| Full depth | 0.62 |
+| 1.9 M common | 0.14 |
+| **10 M common** | **0.01** |
+
+No farm at 10 M repeated K26's raw-but-unconfirmed MLS23S. Dropping the seven shallowest farms to reach 10 M removes the shallow end of the depth range, which needs a sentence in the methods. The farm-factor comparison built on this run belongs to the paper figures (Fig 5), not to this notebook.
+""")
+    else:
+        md("""
 ### Results: PENDING (controller job 58940932)
 
 *To add: arm A `obs_over_old` per farm; arm B counts and richness at common depth; then whether any absolute-count claim can stand. A per-farm GC check (command given to Erika 2026-12-22) is also pending.*
 """)
 
     # ============================================================== side E
-    md("""
-# Side Analysis E - MLS23S: One Reference Dominates the Counts (OPEN)
+    if L >= 6:
+        md("""
+# Side Analysis E - MLS23S: One Reference Dominates the Counts
 
-*Found 2026-12-22. Not resolved, nothing changed in the pipeline. Record: `00.Claude-Work-Records/13_mls23s_check_2026-12-22.md`.*
+*Found 2026-12-22; checked on every matrix the same day. Read-only: nothing changed in the pipeline. Record: `00.Claude-Work-Records/13_mls23s_check_2026-12-22.md`. **How to report it is Erika's open decision.***
 
-- In the old-rule SNP-confirmed matrix (2026-12-18), one MEGARes reference, **MEG_3988**, a *Clostridioides difficile* 23S rRNA gene confirmed by a single SNP rule (Nuc:C658T), carries **50.9% of all farm counts**. The MLS23S group as a whole is 51.1% pooled, per-farm median 77.5%.
-- The figures circulated elsewhere (41% pooled, median 65% per farm) probably come from the new (stricter-rule) matrix. **Unverified**: the new matrix has not been checked.
-- Bracken puts *C. difficile* at 0.179% of farm reads, about 30x too few to supply those counts. The likely source is 23S rRNA reads from many taxa matching a conserved region, with the SNP check passing at one position, so the counts may reflect natural 23S sequence rather than acquired resistance. **Inference, not tested.**
-- It affects every resistome figure, diversity measure, and side analysis D.
+**Verified on the final (stricter-rule) matrix.** The figures first raised elsewhere (41% pooled, median 65% per farm) match this matrix exactly:
 
-Handling is Erika's call. The standing decision is no SNP-gene deletion (2026-12-16); four options are listed in record 13.
+| Matrix | MLS23S rows | Pooled farm share | Per-farm median | Range |
+|---|---|---|---|---|
+| 2026-12-12, Trimmomatic, gene fraction 0 | 27 | 17.1% | 21.5% | 3.4% to 44.4% |
+| 2026-12-18, old host rule, gene fraction 0.8 | 20 | 51.1% | 77.5% | 10.9% to 97.3% |
+| **2026-12-21 final, stricter host rule** | 21 | **41.0%** | **65.0%** | **7.9% to 98.1%** |
+
+- **It is one reference.** MEG_3988 alone carries 488,003 of 1,218,238 farm counts in the final matrix (40.1%); in the 2026-12-18 matrix it carried 50.9%, with the next MLS23S reference at 328 counts. MEGARes maps it to CARD ARO:3004654, NR_076234.1, *Clostridioides difficile* 23S rRNA with a mutation conferring erythromycin and clindamycin resistance.
+- **One position decides it.** Its only SNP rule is `Nuc:C658T` (flanks AGGTG/GGAGC). Not the classic peptidyl transferase site (A2058/A2059, *E. coli* numbering).
+- **Too many counts for the *C. difficile* present.** Bracken puts *C. difficile* at 0.179% of classified farm reads (0.025% K6 to 0.677% K2). Even scaled to all kept reads, that supplies about 30x fewer 23S reads than observed. The likely source is conserved 23S rRNA from other organisms. **Inference, not tested** (assumes typical 23S copy number and genome size).
+- **Not the cause of the count rise.** Between host rules MLS23S rose 42.1% while everything else rose 113.8% (total +77.1%, depth +58.9%).
+- **Confirmation rate varies six-fold between libraries** (6.6% K6 to 53% K2 in the depth test), so confirmed MLS23S totals move with that rate as well as with abundance.
+
+Options listed in record 13 (no action taken; standing decision of 2026-12-16 is no SNP-gene deletion): (1) report rRNA-mutation groups separately from acquired genes; (2) report with and without MLS23S as a sensitivity analysis; (3) pull the MEG_3988 reads and classify them, the test that would settle the origin; (4) leave as is and discuss as a limitation.
 """)
+    else:
+        md("""
+    # Side Analysis E - MLS23S: One Reference Dominates the Counts (OPEN)
+
+    *Found 2026-12-22. Not resolved, nothing changed in the pipeline. Record: `00.Claude-Work-Records/13_mls23s_check_2026-12-22.md`.*
+
+    - In the old-rule SNP-confirmed matrix (2026-12-18), one MEGARes reference, **MEG_3988**, a *Clostridioides difficile* 23S rRNA gene confirmed by a single SNP rule (Nuc:C658T), carries **50.9% of all farm counts**. The MLS23S group as a whole is 51.1% pooled, per-farm median 77.5%.
+    - The figures circulated elsewhere (41% pooled, median 65% per farm) probably come from the new (stricter-rule) matrix. **Unverified**: the new matrix has not been checked.
+    - Bracken puts *C. difficile* at 0.179% of farm reads, about 30x too few to supply those counts. The likely source is 23S rRNA reads from many taxa matching a conserved region, with the SNP check passing at one position, so the counts may reflect natural 23S sequence rather than acquired resistance. **Inference, not tested.**
+    - It affects every resistome figure, diversity measure, and side analysis D.
+
+    Handling is Erika's call. The standing decision is no SNP-gene deletion (2026-12-16); four options are listed in record 13.
+    """)
 
 # ================================================================== end
 md("""
